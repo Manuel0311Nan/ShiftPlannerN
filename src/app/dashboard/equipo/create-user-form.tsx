@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/shared/ui/select";
 import { PlantillaEditor } from "@/domains/shifts/ui/plantilla-editor";
+import { ZonaHorariaSelect } from "@/shared/ui/zona-horaria-select";
 import { DisponibilidadEditor } from "@/domains/employees/ui/disponibilidad-editor";
 import { CondicionesEditor } from "@/domains/employees/ui/condiciones-editor";
 
@@ -152,6 +153,8 @@ export function CreateUserForm({
           <Input id="localNombre" name="localNombre" required minLength={2} />
         </div>
       )}
+
+      {rol === "MANAGER" && <ZonaHorariaSelect />}
 
       {rol === "MANAGER" && <PlantillaEditor />}
       {rol === "EMPLOYEE" && (

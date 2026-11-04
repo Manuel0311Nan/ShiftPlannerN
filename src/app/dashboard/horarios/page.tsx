@@ -2,32 +2,26 @@ import Link from "next/link";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { DIAS_SEMANA } from "@/shared/kernel/dia-semana";
+import {
+  esFechaCivil,
+  fechaHoraCivilDe,
+  hoyEn,
+  lunesDe,
+  rangoSemana,
+  zonaOPorDefecto,
+  type FechaCivil,
+} from "@/shared/kernel/zona-horaria";
 import { Card } from "@/shared/ui/card";
 import { HorarioSemanaBoard } from "@/domains/scheduling/ui/horario-semana-board";
+import { HorarioConVistas } from "@/domains/scheduling/ui/horario-con-vistas";
 import type { TurnoVista } from "@/domains/scheduling/ui/board-utils";
 import { GenerateForm } from "./generate-form";
 import { SemanaNav } from "@/domains/scheduling/ui/semana-nav";
 import { resolverLocalVisible } from "@/domains/scheduling/application/local-visible";
 
-function lunesDeEstaSemana(): Date {
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const dia = hoy.getDay();
-  const diff = dia === 0 ? -6 : 1 - dia;
-  hoy.setDate(hoy.getDate() + diff);
-  return hoy;
-}
-
-function formatoFecha(fecha: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${fecha.getFullYear()}-${p(fecha.getMonth() + 1)}-${p(fecha.getDate())}`;
-}
-
-// No usar `new Date("YYYY-MM-DD")`: lo interpreta como medianoche UTC, no
-// local, y desincroniza este parseo con `lunesDeEstaSemana()`.
-function parsearFechaLocal(valor: string): Date {
-  const [año, mes, dia] = valor.split("-").map(Number);
-  return new Date(año, mes - 1, dia);
+/** Lunes de la semana pedida en la URL, o de la semana actual en la zona del local. */
+function semanaPedida(param: string | undefined, zona: string): FechaCivil {
+  return param && esFechaCivil(param) ? lunesDe(param) : lunesDe(hoyEn(zona));
 }
 
 function origenDeTurno(metadata: unknown): TurnoVista["origen"] {
@@ -43,23 +37,25 @@ function origenDeTurno(metadata: unknown): TurnoVista["origen"] {
 
 export default async function HorariosPage({
   searchParams,
-}: {
+}: Readonly<{
   searchParams: Promise<{ localId?: string; semana?: string }>;
-}) {
+}>) {
   const session = await auth();
   const { empresaId, id: usuarioId, rol } = session!.user;
   const params = await searchParams;
 
-  const semanaInicio = params.semana
-    ? parsearFechaLocal(params.semana)
-    : lunesDeEstaSemana();
-  const semanaFin = new Date(semanaInicio);
-  semanaFin.setDate(semanaFin.getDate() + 7);
-  const semanaStr = formatoFecha(semanaInicio);
-
   if (rol === "EMPLOYEE") {
+    // El empleado ve sus turnos en la hora de su local.
+    const yo = await prisma.usuario.findFirst({
+      where: { id: usuarioId, empresaId },
+      select: { local: { select: { zonaHoraria: true } } },
+    });
+    const zona = zonaOPorDefecto(yo?.local?.zonaHoraria);
+    const semanaStr = semanaPedida(params.semana, zona);
+    const rango = rangoSemana(semanaStr, zona);
+
     const turnos = await prisma.turno.findMany({
-      where: { usuarioId, empresaId, inicio: { gte: semanaInicio, lt: semanaFin } },
+      where: { usuarioId, empresaId, inicio: { gte: rango.inicio, lt: rango.fin } },
       orderBy: { inicio: "asc" },
     });
 
@@ -67,8 +63,8 @@ export default async function HorariosPage({
       id: turno.id,
       usuarioId: turno.usuarioId,
       usuarioNombre: session!.user.name ?? "",
-      inicioIso: turno.inicio.toISOString(),
-      finIso: turno.fin.toISOString(),
+      inicioLocal: fechaHoraCivilDe(turno.inicio, zona),
+      finLocal: fechaHoraCivilDe(turno.fin, zona),
       origen: origenDeTurno(turno.metadata),
     }));
 
@@ -99,16 +95,20 @@ export default async function HorariosPage({
     rol === "ADMIN"
       ? await prisma.local.findMany({
           where: { empresaId },
-          select: { id: true, nombre: true },
+          select: { id: true, nombre: true, zonaHoraria: true },
           orderBy: { nombre: "asc" },
         })
       : await prisma.local.findMany({
           where: { managerId: usuarioId, empresaId },
-          select: { id: true, nombre: true },
+          select: { id: true, nombre: true, zonaHoraria: true },
           orderBy: { nombre: "asc" },
         });
 
   const localId = resolverLocalVisible(locales, params.localId);
+  // Semana, turnos y tablero en la hora del local seleccionado (LT-02).
+  const zona = zonaOPorDefecto(locales.find((l) => l.id === localId)?.zonaHoraria);
+  const semanaStr = semanaPedida(params.semana, zona);
+  const rango = rangoSemana(semanaStr, zona);
 
   const [turnos, empleados, plantilla] = localId
     ? await Promise.all([
@@ -116,7 +116,7 @@ export default async function HorariosPage({
           where: {
             empresaId,
             usuario: { localId },
-            inicio: { gte: semanaInicio, lt: semanaFin },
+            inicio: { gte: rango.inicio, lt: rango.fin },
           },
           include: { usuario: { select: { nombre: true } } },
           orderBy: { inicio: "asc" },
@@ -137,8 +137,8 @@ export default async function HorariosPage({
     id: turno.id,
     usuarioId: turno.usuarioId,
     usuarioNombre: turno.usuario.nombre,
-    inicioIso: turno.inicio.toISOString(),
-    finIso: turno.fin.toISOString(),
+    inicioLocal: fechaHoraCivilDe(turno.inicio, zona),
+    finLocal: fechaHoraCivilDe(turno.fin, zona),
     origen: origenDeTurno(turno.metadata),
   }));
 
@@ -187,13 +187,14 @@ export default async function HorariosPage({
             )}
           </Card>
 
-          <HorarioSemanaBoard
+          <HorarioConVistas
             localId={localId ?? ""}
             semanaInicio={semanaStr}
             turnos={turnosVista}
             empleados={empleados}
             requeridasPorDia={requeridasPorDia}
-            readOnly={false}
+            zonaLocal={zona}
+            permitirMiHora={rol === "ADMIN"}
           />
         </>
       )}

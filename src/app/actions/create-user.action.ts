@@ -36,6 +36,7 @@ export async function createUserAction(
     rol: formData.get("rol"),
     managerId: formData.get("managerId") || undefined,
     localNombre: formData.get("localNombre") || undefined,
+    localZonaHoraria: formData.get("zonaHoraria") || undefined,
     localId: formData.get("localId") || undefined,
     plantilla: plantillaRaw ? JSON.parse(String(plantillaRaw)) : undefined,
     disponibilidad: disponibilidadRaw

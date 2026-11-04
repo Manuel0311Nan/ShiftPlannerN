@@ -13,6 +13,7 @@ export interface CreateUserRepository {
     rol: NuevoUsuarioRol;
     managerId: string | null;
     localNombre: string | null;
+    localZonaHoraria: string;
     plantilla: BloquePlantilla[];
     localId: string | null;
     disponibilidad: BloqueDisponibilidad[];

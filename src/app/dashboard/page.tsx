@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { auth } from "@/auth";
 import { Button } from "@/shared/ui/button";
+import { horaCivilDe } from "@/shared/kernel/zona-horaria";
 import { GetDashboardOverviewQuery } from "@/domains/scheduling/application/get-dashboard-overview.query";
 import { PrismaDashboardOverviewRepository } from "@/domains/scheduling/infrastructure/dashboard-overview.repository";
 import { MetricsRow } from "./_overview/metrics-row";
@@ -9,8 +10,9 @@ import { QuickActions } from "./_overview/quick-actions";
 import { TodaysShifts } from "./_overview/todays-shifts";
 import { WeeklyHoursCard } from "./_overview/weekly-hours-card";
 
-function saludo(fecha = new Date()): string {
-  const hora = fecha.getHours();
+/** Saludo según la hora en la zona de referencia del usuario (no la del servidor). */
+function saludo(zona: string, ahora = new Date()): string {
+  const hora = Number(horaCivilDe(ahora, zona).slice(0, 2));
   if (hora < 12) return "Buenos días";
   if (hora < 20) return "Buenas tardes";
   return "Buenas noches";
@@ -36,7 +38,7 @@ export default async function DashboardPage() {
             Resumen del panel
           </p>
           <h1 className="text-h1 text-ink">
-            {saludo()}, {nombre}
+            {saludo(overview.zona)}, {nombre}
           </h1>
           <p className="mt-2 text-body-lg text-ink-muted">
             Esto es lo que ocurre hoy en tu centro.

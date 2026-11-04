@@ -11,6 +11,8 @@ export type TurnoDetallado = {
   localId: string | null;
   /** Manager del local del turno (null si no hay local). */
   managerId: string | null;
+  /** Zona del local del turno (la de por defecto si no hay local). */
+  zonaHoraria: string;
 };
 
 export type TurnoEnSemana = {
@@ -29,13 +31,14 @@ export interface TurnoRepository {
   buscarTurno(id: string): Promise<TurnoDetallado | null>;
   buscarLocal(
     localId: string,
-  ): Promise<{ id: string; managerId: string } | null>;
+  ): Promise<{ id: string; managerId: string; zonaHoraria: string } | null>;
   /** Empleados del local con su disponibilidad, para validar reasignación/franja. */
   empleadosDeLocal(localId: string): Promise<EmpleadoConDisponibilidad[]>;
-  /** Turnos del local en la semana [semanaInicio, +7 días), para detectar solapes. */
-  turnosDeLocalEnSemana(
+  /** Turnos del local que se solapan con [desde, hasta), para detectar solapes. */
+  turnosDeLocalEnRango(
     localId: string,
-    semanaInicio: Date,
+    desde: Date,
+    hasta: Date,
   ): Promise<TurnoEnSemana[]>;
   crearTurno(input: {
     usuarioId: string;

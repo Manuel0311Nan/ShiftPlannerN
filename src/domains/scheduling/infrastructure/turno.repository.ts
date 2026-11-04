@@ -7,6 +7,7 @@ import type {
   TurnoRepository,
 } from "@/domains/scheduling/application/ports/turno-repository.port";
 import type { DiaSemana } from "@/shared/kernel/dia-semana";
+import { zonaOPorDefecto } from "@/shared/kernel/zona-horaria";
 
 export class PrismaTurnoRepository
   extends TenantRepository
@@ -26,15 +27,16 @@ export class PrismaTurnoRepository
       metadata: (turno.metadata ?? {}) as Record<string, unknown>,
       localId: turno.usuario.localId,
       managerId: turno.usuario.local?.managerId ?? null,
+      zonaHoraria: zonaOPorDefecto(turno.usuario.local?.zonaHoraria),
     };
   }
 
   async buscarLocal(
     localId: string,
-  ): Promise<{ id: string; managerId: string } | null> {
+  ): Promise<{ id: string; managerId: string; zonaHoraria: string } | null> {
     return this.db.local.findUnique({
       where: { id: localId },
-      select: { id: true, managerId: true },
+      select: { id: true, managerId: true, zonaHoraria: true },
     });
   }
 
@@ -53,22 +55,22 @@ export class PrismaTurnoRepository
     }));
   }
 
-  async turnosDeLocalEnSemana(
+  async turnosDeLocalEnRango(
     localId: string,
-    semanaInicio: Date,
+    desde: Date,
+    hasta: Date,
   ): Promise<TurnoEnSemana[]> {
-    const fin = new Date(semanaInicio);
-    fin.setDate(fin.getDate() + 7);
-
     const empleados = await this.db.usuario.findMany({
       where: { localId },
       select: { id: true },
     });
 
+    // Todo turno que pise [desde, hasta), aunque empiece la semana anterior.
     const turnos = await this.db.turno.findMany({
       where: {
         usuarioId: { in: empleados.map((empleado) => empleado.id) },
-        inicio: { gte: semanaInicio, lt: fin },
+        inicio: { lt: hasta },
+        fin: { gt: desde },
       },
       select: { id: true, usuarioId: true, inicio: true, fin: true },
     });

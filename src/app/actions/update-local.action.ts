@@ -8,7 +8,11 @@ import {
 } from "@/domains/shifts/application/update-local.command";
 import { PrismaLocalRepository } from "@/domains/shifts/infrastructure/local.repository";
 
-export type UpdateLocalFormState = { error?: string; success?: boolean };
+export type UpdateLocalFormState = {
+  error?: string;
+  success?: boolean;
+  turnosReajustados?: number;
+};
 
 export async function updateLocalAction(
   _prevState: UpdateLocalFormState,
@@ -24,6 +28,8 @@ export async function updateLocalAction(
   const parsed = updateLocalInputSchema.safeParse({
     localId: formData.get("localId"),
     nombre: formData.get("nombre"),
+    // Solo llega si el formulario muestra el selector (ADMIN).
+    zonaHoraria: formData.get("zonaHoraria") ?? undefined,
     plantilla: plantillaRaw ? JSON.parse(String(plantillaRaw)) : [],
   });
   if (!parsed.success) {
@@ -44,5 +50,5 @@ export async function updateLocalAction(
 
   revalidatePath("/dashboard/horarios");
   revalidatePath(`/dashboard/locales/${parsed.data.localId}`);
-  return { success: true };
+  return { success: true, turnosReajustados: result.value.turnosReajustados };
 }

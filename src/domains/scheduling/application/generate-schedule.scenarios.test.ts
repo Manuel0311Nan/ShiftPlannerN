@@ -66,7 +66,7 @@ class FakeRepo implements GenerateScheduleRepository {
   ) {}
 
   async buscarLocal() {
-    return { id: "local-1", managerId: "mgr-1" };
+    return { id: "local-1", managerId: "mgr-1", zonaHoraria: "Europe/Madrid" };
   }
   async bloquesDeLocal() {
     return this.bloques;
@@ -77,8 +77,11 @@ class FakeRepo implements GenerateScheduleRepository {
   async empleadosParaOptimizacion() {
     return this.empleados;
   }
-  async borrarTurnosGenerados() {}
-  async crearTurnos(turnos: { usuarioId: string; inicio: Date; fin: Date }[]) {
+  async reemplazarTurnosGenerados(
+    _localId: string,
+    _rango: { inicio: Date; fin: Date },
+    turnos: { usuarioId: string; inicio: Date; fin: Date }[],
+  ) {
     this.turnosCreados = turnos;
   }
 }
@@ -87,7 +90,7 @@ const ADMIN: GenerateScheduleContext = {
   invitadoPorId: "admin",
   invitadoPorRol: "ADMIN",
 };
-const SEMANA = new Date(2026, 0, 5);
+const SEMANA = "2026-01-05";
 
 async function generar(
   bloques: BloqueRequerido[],

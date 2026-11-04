@@ -40,7 +40,7 @@ export function TurnoCard({
     disabled: readOnly,
   });
 
-  const franja = franjaDe(turno.inicioIso);
+  const franja = franjaDe(turno.inicioLocal);
   const styles = FRANJA_STYLES[franja];
 
   const cuerpo = (
@@ -57,7 +57,7 @@ export function TurnoCard({
         {turno.usuarioNombre}
       </span>
       <span className="text-[12px] tabular-nums text-ink-muted">
-        {horaDe(turno.inicioIso)} — {horaDe(turno.finIso)}
+        {horaDe(turno.inicioLocal)} — {horaDe(turno.finLocal)}
       </span>
       {turno.origen === "manual" && (
         <span className="mt-1 w-fit rounded-full bg-shift-night-soft px-1.5 text-[10px] font-semibold text-shift-night">

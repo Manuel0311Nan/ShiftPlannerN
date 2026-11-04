@@ -21,6 +21,7 @@ export class PrismaRegisterOrganizationRepository
     adminNombre: string;
     adminPasswordHash: string;
     localNombre: string | null;
+    localZonaHoraria: string;
     plantilla: BloquePlantilla[];
   }): Promise<{ empresaId: string; usuarioId: string }> {
     return prisma.$transaction(async (tx) => {
@@ -44,6 +45,7 @@ export class PrismaRegisterOrganizationRepository
         const local = await tx.local.create({
           data: {
             nombre: input.localNombre,
+            zonaHoraria: input.localZonaHoraria,
             empresaId: usuario.empresaId,
             managerId: usuario.id,
           },

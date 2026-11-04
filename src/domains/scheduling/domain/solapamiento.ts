@@ -1,4 +1,4 @@
-import { DIAS_SEMANA, type DiaSemana } from "@/shared/kernel/dia-semana";
+import { diaSemanaDe, horaCivilDe } from "@/shared/kernel/zona-horaria";
 import { unionCubre } from "@/shared/kernel/intervalos";
 import type { DisponibilidadEmpleado } from "@/domains/scheduling/domain/generar-asignaciones";
 
@@ -13,32 +13,23 @@ export function intervalosSolapan(a: Intervalo, b: Intervalo): boolean {
   return a.inicio.getTime() < b.fin.getTime() && b.inicio.getTime() < a.fin.getTime();
 }
 
-/** Día de la semana (LUNES…DOMINGO) de una fecha en hora local. */
-export function diaSemanaDe(fecha: Date): DiaSemana {
-  // getDay(): 0 = domingo … 6 = sábado; DIAS_SEMANA empieza en lunes.
-  const offset = (fecha.getDay() + 6) % 7;
-  return DIAS_SEMANA[offset];
-}
-
-/** Hora "HH:MM" (local, 24h) de una fecha. */
-export function horaHHMM(fecha: Date): string {
-  const h = String(fecha.getHours()).padStart(2, "0");
-  const m = String(fecha.getMinutes()).padStart(2, "0");
-  return `${h}:${m}`;
-}
-
 /**
  * ¿La disponibilidad declarada por un empleado cubre por completo la franja de
  * un turno? Se mira la **unión** de sus franjas de ese día: dos tramos
- * contiguos (09:00-14:00 y 14:00-22:00) cubren un turno que los cruce.
+ * contiguos (09:00-14:00 y 14:00-22:00) cubren un turno que los cruce. Día y
+ * horas se leen en la zona del local, no en la del servidor.
  */
 export function disponibilidadCubre(
   disponibilidad: DisponibilidadEmpleado[],
   intervalo: Intervalo,
+  zona: string,
 ): boolean {
-  const dia = diaSemanaDe(intervalo.inicio);
+  const dia = diaSemanaDe(intervalo.inicio, zona);
   return unionCubre(
     disponibilidad.filter((d) => d.diaSemana === dia),
-    { horaInicio: horaHHMM(intervalo.inicio), horaFin: horaHHMM(intervalo.fin) },
+    {
+      horaInicio: horaCivilDe(intervalo.inicio, zona),
+      horaFin: horaCivilDe(intervalo.fin, zona),
+    },
   );
 }

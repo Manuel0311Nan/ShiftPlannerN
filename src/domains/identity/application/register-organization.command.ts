@@ -1,3 +1,4 @@
+import { ZONA_POR_DEFECTO, esZonaHoraria } from "@/shared/kernel/zona-horaria";
 import { z } from "zod";
 import { Empresa } from "@/domains/organizations/domain/empresa.entity";
 import { Usuario } from "@/domains/identity/domain/usuario.entity";
@@ -24,6 +25,8 @@ export const registerOrganizationInputSchema = z.object({
   adminPassword: z.string().min(8),
   esManager: z.coerce.boolean().optional(),
   localNombre: z.string().optional(),
+  /** Zona del local que gestiona el admin (si esManager). Por defecto, Madrid. */
+  localZonaHoraria: z.string().optional(),
   plantilla: z.array(bloquePlantillaSchema).optional(),
 });
 
@@ -51,7 +54,11 @@ export class RegisterOrganizationCommand {
 
     let localNombre: string | null = null;
     let plantilla: BloquePlantilla[] = [];
+    const localZonaHoraria = input.localZonaHoraria ?? ZONA_POR_DEFECTO;
     if (input.esManager) {
+      if (!esZonaHoraria(localZonaHoraria)) {
+        return fail(new DomainError("Zona horaria no válida", "ALTA_ZONA_INVALIDA"));
+      }
       const nombre = (input.localNombre ?? "").trim();
       if (nombre.length < 2) {
         return fail(
@@ -95,6 +102,7 @@ export class RegisterOrganizationCommand {
       adminNombre: usuarioResult.value.nombre,
       adminPasswordHash: usuarioResult.value.passwordHash,
       localNombre,
+      localZonaHoraria,
       plantilla,
     });
 

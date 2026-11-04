@@ -87,15 +87,17 @@ model Usuario {
 }
 
 model Local {
-  id        String           @id @default(cuid())
-  nombre    String
-  empresaId String
-  empresa   Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  managerId String
-  manager   Usuario          @relation("LocalesManager", fields: [managerId], references: [id], onDelete: Cascade)
-  plantilla PlantillaTurno[]
-  empleados Usuario[]        @relation("EmpleadosLocal")
-  createdAt DateTime         @default(now())
+  id          String           @id @default(cuid())
+  nombre      String
+  /// Zona IANA del local (shared/kernel/zona-horaria.ts). Plantilla y turnos se leen en esta hora.
+  zonaHoraria String           @default("Europe/Madrid")
+  empresaId   String
+  empresa     Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  managerId   String
+  manager     Usuario          @relation("LocalesManager", fields: [managerId], references: [id], onDelete: Cascade)
+  plantilla   PlantillaTurno[]
+  empleados   Usuario[]        @relation("EmpleadosLocal")
+  createdAt   DateTime         @default(now())
 
   @@index([empresaId])
   @@index([managerId])

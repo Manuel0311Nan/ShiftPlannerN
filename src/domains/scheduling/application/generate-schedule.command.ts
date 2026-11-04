@@ -18,20 +18,16 @@ import type {
   GenerateScheduleRepository,
 } from "@/domains/scheduling/application/ports/generate-schedule-repository.port";
 import type { ScheduleSolver } from "@/domains/scheduling/application/ports/schedule-solver.port";
+import { esFechaCivil, lunesDe, rangoSemana } from "@/shared/kernel/zona-horaria";
 
-// No usar z.coerce.date(): un string "YYYY-MM-DD" se interpreta como
-// medianoche UTC, pero el resto del feature (página de horarios, helper
-// de fechas) trabaja en medianoche local — parsear a mano evita que
-// "el lunes" represente momentos distintos según dónde se construya.
 export const generateScheduleInputSchema = z.object({
   localId: z.string().min(1),
+  // Fecha de calendario "YYYY-MM-DD", normalizada al lunes. Los instantes se
+  // calculan con la zona del local, nunca con la del servidor (LT-02).
   semanaInicio: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .transform((value) => {
-      const [year, month, day] = value.split("-").map(Number);
-      return new Date(year, month - 1, day);
-    }),
+    .refine(esFechaCivil, "Fecha inválida")
+    .transform((value) => lunesDe(value)),
   // El checkbox llega como "on" (marcado) o ausente; lo normalizamos a boolean.
   permitirHorasExtra: z
     .union([z.literal("on"), z.boolean()])
@@ -106,7 +102,8 @@ export class GenerateScheduleCommand {
       );
     }
 
-    log("inicio", { localId: input.localId });
+    const zona = local.zonaHoraria;
+    log("inicio", { localId: input.localId, zona });
     const bloques = await this.repo.bloquesDeLocal(input.localId);
     const empleados = await this.repo.empleadosParaOptimizacion(
       input.localId,
@@ -152,7 +149,7 @@ export class GenerateScheduleCommand {
     // más grande): caemos directos al heurístico de respaldo, que siempre
     // devuelve un horario rápido cumpliendo las restricciones duras.
     if (solucion.status === "timedout") {
-      return this.generarConFallback(input, bloques, empleados, mapearHuecos, bloquePorId);
+      return this.generarConFallback(input, bloques, empleados, mapearHuecos, bloquePorId, zona);
     }
 
     // Ante infactibilidad de las condiciones duras: en vez de abortar, generamos
@@ -176,6 +173,7 @@ export class GenerateScheduleCommand {
           empleados,
           mapearHuecos,
           bloquePorId,
+          zona,
         );
       }
       const { asignaciones, huecos, deficits, horasDeficits } =
@@ -194,7 +192,7 @@ export class GenerateScheduleCommand {
         }),
       );
 
-      const turnosCreados = await this.persistir(input, asignaciones, bloquePorId);
+      const turnosCreados = await this.persistir(input, asignaciones, bloquePorId, zona);
       return ok({
         generado: turnosCreados > 0,
         parcial: true,
@@ -207,7 +205,7 @@ export class GenerateScheduleCommand {
     }
 
     const { asignaciones, huecos } = interpretarSolucion(solucion, meta);
-    const turnosCreados = await this.persistir(input, asignaciones, bloquePorId);
+    const turnosCreados = await this.persistir(input, asignaciones, bloquePorId, zona);
 
     return ok({
       generado: true,
@@ -231,6 +229,7 @@ export class GenerateScheduleCommand {
     empleados: EmpleadoParaOptimizacion[],
     mapearHuecos: (h: { bloqueId: string; faltan: number }[]) => HuecoReporte[],
     bloquePorId: Map<string, BloqueRequerido>,
+    zona: string,
   ): Promise<Result<GenerateScheduleResult>> {
     log("usando heurístico de respaldo", { empleados: empleados.length });
     const { asignaciones, huecos } = generarAsignacionesFallback(
@@ -253,7 +252,7 @@ export class GenerateScheduleCommand {
       }))
       .filter((h) => h.faltan > 0);
 
-    const turnosCreados = await this.persistir(input, asignaciones, bloquePorId);
+    const turnosCreados = await this.persistir(input, asignaciones, bloquePorId, zona);
     return ok({
       generado: turnosCreados > 0,
       parcial: huecos.length > 0 || horasIncumplidas.length > 0,
@@ -265,19 +264,26 @@ export class GenerateScheduleCommand {
     });
   }
 
-  /** Reemplaza los turnos generados de la semana por las asignaciones dadas. */
+  /**
+   * Reemplaza, en una sola transacción, los turnos generados de la semana por
+   * las asignaciones dadas. Las fechas salen de la zona del local.
+   */
   private async persistir(
     input: GenerateScheduleInput,
     asignaciones: { usuarioId: string; bloqueId: string }[],
     bloquePorId: Map<string, BloqueRequerido>,
+    zona: string,
   ): Promise<number> {
-    await this.repo.borrarTurnosGenerados(input.localId, input.semanaInicio);
     const turnos = asignaciones.map((asignacion) => {
       const bloque = bloquePorId.get(asignacion.bloqueId)!;
-      const { inicio, fin } = calcularFechasBloque(input.semanaInicio, bloque);
+      const { inicio, fin } = calcularFechasBloque(input.semanaInicio, bloque, zona);
       return { usuarioId: asignacion.usuarioId, inicio, fin };
     });
-    await this.repo.crearTurnos(turnos);
+    await this.repo.reemplazarTurnosGenerados(
+      input.localId,
+      rangoSemana(input.semanaInicio, zona),
+      turnos,
+    );
     return turnos.length;
   }
 }

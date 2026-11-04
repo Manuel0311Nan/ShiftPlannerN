@@ -1,3 +1,4 @@
+import { ZONA_POR_DEFECTO } from "@/shared/kernel/zona-horaria";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import type { DiaSemana } from "@/shared/kernel/dia-semana";
@@ -22,20 +23,30 @@ const ESTADO_VARIANT: Record<Estado, "warning" | "success" | "danger"> = {
   RECHAZADA: "danger",
 };
 
-/** "1–7 sep 2026" a partir del lunes de la semana. */
+/**
+ * "1–7 sep 2026" a partir del lunes de la semana. `semanaInicio` es una clave
+ * de fecha (medianoche UTC): se formatea en UTC para no cambiar de día según la
+ * zona del servidor.
+ */
 function formatearSemana(inicio: Date): string {
-  const fin = new Date(inicio);
-  fin.setDate(fin.getDate() + 6);
-  const dia = (d: Date) => d.toLocaleDateString("es-ES", { day: "numeric" });
+  const fin = new Date(inicio.getTime() + 6 * 86_400_000);
+  const dia = (d: Date) => d.toLocaleDateString("es-ES", { day: "numeric", timeZone: "UTC" });
   const mesAnio = fin.toLocaleDateString("es-ES", {
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   });
   return `${dia(inicio)}–${dia(fin)} ${mesAnio}`;
 }
 
+/** Fecha de un instante (creación, resolución) en hora de España. */
 const fechaCorta = (d: Date) =>
-  d.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+  d.toLocaleDateString("es-ES", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: ZONA_POR_DEFECTO,
+  });
 
 export default async function SolicitudesPage() {
   const session = await auth();

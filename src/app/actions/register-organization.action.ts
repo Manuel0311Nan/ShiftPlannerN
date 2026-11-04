@@ -22,6 +22,7 @@ export async function registerOrganizationAction(
     adminPassword: formData.get("adminPassword"),
     esManager: formData.get("esManager") === "on",
     localNombre: formData.get("localNombre") || undefined,
+    localZonaHoraria: formData.get("zonaHoraria") || undefined,
     plantilla: plantillaRaw ? JSON.parse(String(plantillaRaw)) : undefined,
   });
 

@@ -10,16 +10,18 @@ import { MoveTurnoCommand } from "@/domains/scheduling/application/move-turno.co
 import { CreateTurnoCommand } from "@/domains/scheduling/application/create-turno.command";
 import { UpdateTurnoCommand } from "@/domains/scheduling/application/update-turno.command";
 import { DeleteTurnoCommand } from "@/domains/scheduling/application/delete-turno.command";
+import { instanteEn } from "@/shared/kernel/zona-horaria";
 
-// Lunes 2026-01-05 — semana de referencia para todos los escenarios.
-const d = (hhmm: string): Date => {
-  const [h, m] = hhmm.split(":").map(Number);
-  return new Date(2026, 0, 5, h, m, 0, 0);
-};
+// Lunes 2026-01-05 en un local de Madrid — semana de referencia de los escenarios.
+const ZONA = "Europe/Madrid";
+/** Instante guardado en BD (turnos existentes). */
+const d = (hhmm: string): Date => instanteEn("2026-01-05", hhmm, ZONA);
+/** Hora de reloj que envía el tablero (input de los comandos). */
+const h = (hhmm: string): string => `2026-01-05T${hhmm}`;
 
 type FakeData = {
   turnos: TurnoDetallado[];
-  locales: { id: string; managerId: string }[];
+  locales: { id: string; managerId: string; zonaHoraria: string }[];
   empleadosPorLocal: Record<string, EmpleadoConDisponibilidad[]>;
 };
 
@@ -43,7 +45,7 @@ class FakeTurnoRepository implements TurnoRepository {
     return this.data.empleadosPorLocal[localId] ?? [];
   }
 
-  async turnosDeLocalEnSemana(localId: string): Promise<TurnoEnSemana[]> {
+  async turnosDeLocalEnRango(localId: string): Promise<TurnoEnSemana[]> {
     return this.data.turnos
       .filter((t) => t.localId === localId)
       .map(({ id, usuarioId, inicio, fin }) => ({ id, usuarioId, inicio, fin }));
@@ -88,7 +90,7 @@ const disponibilidadTodaLaSemana = [
 
 function baseData(): FakeData {
   return {
-    locales: [{ id: "local-a", managerId: "mgr-a" }],
+    locales: [{ id: "local-a", managerId: "mgr-a", zonaHoraria: ZONA }],
     empleadosPorLocal: {
       "local-a": [
         { id: "emp-1", disponibilidad: disponibilidadTodaLaSemana },
@@ -104,6 +106,7 @@ function baseData(): FakeData {
         metadata: { generado: true },
         localId: "local-a",
         managerId: "mgr-a",
+        zonaHoraria: ZONA,
       },
     ],
   };
@@ -120,12 +123,13 @@ describe("MoveTurnoCommand", () => {
       metadata: {},
       localId: "local-a",
       managerId: "mgr-a",
+      zonaHoraria: ZONA,
     });
     const repo = new FakeTurnoRepository(data);
 
     // Mover turno-1 a 12:00–16:00 pisa a turno-2 (14:00–18:00) del mismo empleado.
     const result = await new MoveTurnoCommand(repo).execute(
-      { turnoId: "turno-1", inicio: d("12:00"), fin: d("16:00") },
+      { turnoId: "turno-1", inicio: h("12:00"), fin: h("16:00") },
       ADMIN,
     );
 
@@ -140,8 +144,8 @@ describe("MoveTurnoCommand", () => {
     const result = await new MoveTurnoCommand(repo).execute(
       {
         turnoId: "turno-1",
-        inicio: d("09:00"),
-        fin: d("13:00"),
+        inicio: h("09:00"),
+        fin: h("13:00"),
         usuarioId: "emp-externo",
       },
       ADMIN,
@@ -160,7 +164,7 @@ describe("MoveTurnoCommand", () => {
 
     // Nueva franja 18:00–20:00 queda fuera de la disponibilidad (09–13).
     const result = await new MoveTurnoCommand(repo).execute(
-      { turnoId: "turno-1", inicio: d("18:00"), fin: d("20:00") },
+      { turnoId: "turno-1", inicio: h("18:00"), fin: h("20:00") },
       ADMIN,
     );
 
@@ -178,7 +182,7 @@ describe("MoveTurnoCommand", () => {
     const repo = new FakeTurnoRepository(data);
 
     const result = await new MoveTurnoCommand(repo).execute(
-      { turnoId: "turno-1", inicio: d("09:00"), fin: d("12:00") },
+      { turnoId: "turno-1", inicio: h("09:00"), fin: h("12:00") },
       MANAGER_LOCAL_A,
     );
 
@@ -192,8 +196,8 @@ describe("MoveTurnoCommand", () => {
     const result = await new MoveTurnoCommand(repo).execute(
       {
         turnoId: "turno-1",
-        inicio: d("09:00"),
-        fin: d("13:00"),
+        inicio: h("09:00"),
+        fin: h("13:00"),
         usuarioId: "emp-2",
       },
       MANAGER_LOCAL_A,
@@ -212,8 +216,8 @@ describe("CreateTurnoCommand", () => {
       {
         localId: "local-a",
         usuarioId: "emp-1",
-        inicio: d("18:00"),
-        fin: d("14:00"),
+        inicio: h("18:00"),
+        fin: h("14:00"),
       },
       ADMIN,
     );
@@ -230,14 +234,28 @@ describe("CreateTurnoCommand", () => {
       {
         localId: "local-a",
         usuarioId: "emp-2",
-        inicio: d("15:00"),
-        fin: d("19:00"),
+        inicio: h("15:00"),
+        fin: h("19:00"),
       },
       MANAGER_LOCAL_A,
     );
 
     expect(result.success).toBe(true);
     expect(repo.creados).toHaveLength(1);
+  });
+
+  it("CreateTurnoCommand_LocalEnLima_GuardaLaHoraDeLima", async () => {
+    const data = baseData();
+    data.locales[0].zonaHoraria = "America/Lima";
+    const repo = new FakeTurnoRepository(data);
+
+    await new CreateTurnoCommand(repo).execute(
+      { localId: "local-a", usuarioId: "emp-2", inicio: h("15:00"), fin: h("19:00") },
+      ADMIN,
+    );
+
+    // 15:00 en Lima (UTC−5) = 20:00 UTC, sea cual sea la zona del servidor.
+    expect(repo.creados[0].inicio.toISOString()).toBe("2026-01-05T20:00:00.000Z");
   });
 });
 
@@ -246,7 +264,7 @@ describe("UpdateTurnoCommand", () => {
     const repo = new FakeTurnoRepository(baseData());
 
     const result = await new UpdateTurnoCommand(repo).execute(
-      { turnoId: "turno-1", inicio: d("10:00"), fin: d("14:00") },
+      { turnoId: "turno-1", inicio: h("10:00"), fin: h("14:00") },
       MANAGER_LOCAL_A,
     );
 

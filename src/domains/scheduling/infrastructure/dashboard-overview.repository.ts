@@ -1,5 +1,11 @@
 import { TenantRepository } from "@/shared/kernel/tenant-repository";
 import type { DiaSemana } from "@/shared/kernel/dia-semana";
+import {
+  ZONA_POR_DEFECTO,
+  fechaCivilDe,
+  horaCivilDe,
+  zonaOPorDefecto,
+} from "@/shared/kernel/zona-horaria";
 import type {
   BloquePlantillaResumen,
   TurnoDelPeriodo,
@@ -35,6 +41,17 @@ export class PrismaDashboardOverviewRepository
     return usuario?.localId ? [usuario.localId] : [];
   }
 
+  async zonaDeReferencia(alcance: AlcanceResumen): Promise<string> {
+    if (alcance.rol === "ADMIN") return ZONA_POR_DEFECTO;
+    const locales = await this.localIds(alcance);
+    if (!locales || locales.length === 0) return ZONA_POR_DEFECTO;
+    const local = await this.db.local.findUnique({
+      where: { id: locales[0] },
+      select: { zonaHoraria: true },
+    });
+    return zonaOPorDefecto(local?.zonaHoraria);
+  }
+
   async turnosEnRango(
     alcance: AlcanceResumen,
     desde: Date,
@@ -44,7 +61,7 @@ export class PrismaDashboardOverviewRepository
     if (alcance.rol === "EMPLOYEE") {
       const turnos = await this.db.turno.findMany({
         where: { usuarioId: alcance.usuarioId, inicio: { gte: desde, lt: hasta } },
-        include: { usuario: { select: { nombre: true } } },
+        include: INCLUDE_TURNO,
         orderBy: { inicio: "asc" },
       });
       return turnos.map(mapearTurno);
@@ -58,7 +75,7 @@ export class PrismaDashboardOverviewRepository
         inicio: { gte: desde, lt: hasta },
         ...(locales ? { usuario: { localId: { in: locales } } } : {}),
       },
-      include: { usuario: { select: { nombre: true } } },
+      include: INCLUDE_TURNO,
       orderBy: { inicio: "asc" },
     });
     return turnos.map(mapearTurno);
@@ -121,16 +138,24 @@ export class PrismaDashboardOverviewRepository
   }
 }
 
+const INCLUDE_TURNO = {
+  usuario: { select: { nombre: true, local: { select: { zonaHoraria: true } } } },
+} as const;
+
+/** Traduce el turno a la hora de reloj de su local. */
 function mapearTurno(turno: {
   usuarioId: string;
   inicio: Date;
   fin: Date;
-  usuario: { nombre: string };
+  usuario: { nombre: string; local: { zonaHoraria: string } | null };
 }): TurnoDelPeriodo {
+  const zona = zonaOPorDefecto(turno.usuario.local?.zonaHoraria);
   return {
     usuarioId: turno.usuarioId,
     usuarioNombre: turno.usuario.nombre,
-    inicio: turno.inicio,
-    fin: turno.fin,
+    fecha: fechaCivilDe(turno.inicio, zona),
+    horaInicio: horaCivilDe(turno.inicio, zona),
+    horaFin: horaCivilDe(turno.fin, zona),
+    horas: (turno.fin.getTime() - turno.inicio.getTime()) / 3_600_000,
   };
 }

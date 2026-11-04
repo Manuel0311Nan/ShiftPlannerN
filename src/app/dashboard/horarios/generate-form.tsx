@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { generateScheduleAction } from "@/app/actions/generate-schedule.action";
 import { TIPO_TURNO_LABEL } from "@/shared/kernel/tipo-turno";
+import { nombreZona } from "@/shared/kernel/zona-horaria";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -15,7 +16,12 @@ import {
   SelectValue,
 } from "@/shared/ui/select";
 
-type Local = { id: string; nombre: string };
+type Local = { id: string; nombre: string; zonaHoraria?: string };
+
+/** "Tienda Lima · Perú (Lima)": la zona ayuda a distinguir locales de varios países. */
+function etiquetaLocal(local: Local): string {
+  return local.zonaHoraria ? `${local.nombre} · ${nombreZona(local.zonaHoraria)}` : local.nombre;
+}
 
 export function GenerateForm({
   locales,
@@ -50,15 +56,16 @@ export function GenerateForm({
             <Select name="localId" value={localId} onValueChange={cambiarLocal}>
               <SelectTrigger id="localId">
                 <SelectValue>
-                  {(value: string) =>
-                    locales.find((local) => local.id === value)?.nombre
-                  }
+                  {(value: string) => {
+                    const local = locales.find((l) => l.id === value);
+                    return local ? etiquetaLocal(local) : "";
+                  }}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {locales.map((local) => (
                   <SelectItem key={local.id} value={local.id}>
-                    {local.nombre}
+                    {etiquetaLocal(local)}
                   </SelectItem>
                 ))}
               </SelectContent>

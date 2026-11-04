@@ -6,6 +6,7 @@ import { registerOrganizationAction } from "@/app/actions/register-organization.
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { PlantillaEditor } from "@/domains/shifts/ui/plantilla-editor";
+import { ZonaHorariaSelect } from "@/shared/ui/zona-horaria-select";
 
 export function RegisterForm() {
   const [state, formAction, pending] = useActionState(
@@ -68,6 +69,7 @@ export function RegisterForm() {
           <Input id="localNombre" name="localNombre" required minLength={2} />
         </div>
       )}
+      {esManager && <ZonaHorariaSelect />}
       {esManager && <PlantillaEditor />}
 
       {state.error && (

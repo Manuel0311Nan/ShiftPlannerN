@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   bloquesDeHoy,
-  diaSemanaDe,
   franjaDe,
   horasPorDia,
   horasProgramadas,
@@ -10,21 +9,26 @@ import {
   type TurnoDelPeriodo,
 } from "@/domains/scheduling/domain/resumen-dashboard";
 
-// Semana de referencia: lunes 2026-08-24 … domingo 2026-08-30 (hora local).
-const LUNES = new Date(2026, 7, 24);
-const MARTES = new Date(2026, 7, 25);
+// Semana de referencia: lunes 2026-08-24 … domingo 2026-08-30 (hora del local).
+const LUNES = "2026-08-24";
+const MARTES = "2026-08-25";
+
+const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 function turno(
-  dia: Date,
+  fecha: string,
   horaInicio: number,
   horaFin: number,
   usuarioNombre = "María",
 ): TurnoDelPeriodo {
-  const inicio = new Date(dia);
-  inicio.setHours(horaInicio, 0, 0, 0);
-  const fin = new Date(dia);
-  fin.setHours(horaFin, 0, 0, 0);
-  return { usuarioId: usuarioNombre, usuarioNombre, inicio, fin };
+  return {
+    usuarioId: usuarioNombre,
+    usuarioNombre,
+    fecha,
+    horaInicio: hh(horaInicio),
+    horaFin: hh(horaFin),
+    horas: horaFin - horaInicio,
+  };
 }
 
 const bloqueManana: BloquePlantillaResumen = {
@@ -35,17 +39,6 @@ const bloqueManana: BloquePlantillaResumen = {
   horaFin: "13:00",
   personasRequeridas: 2,
 };
-
-describe("diaSemanaDe", () => {
-  it("diaSemanaDe_Domingo_DevuelveDomingoNoLunes", () => {
-    // getDay() del domingo es 0; sin el desplazamiento caería en LUNES.
-    expect(diaSemanaDe(new Date(2026, 7, 30))).toBe("DOMINGO");
-  });
-
-  it("diaSemanaDe_Lunes_DevuelveLunes", () => {
-    expect(diaSemanaDe(LUNES)).toBe("LUNES");
-  });
-});
 
 describe("franjaDe", () => {
   it("franjaDe_HorasLimite_RespetaCortes12y20", () => {

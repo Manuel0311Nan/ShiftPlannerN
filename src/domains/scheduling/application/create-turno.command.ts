@@ -5,8 +5,10 @@ import {
   puedeGestionarLocal,
   type TurnoCommandContext,
 } from "@/domains/scheduling/application/turno-authz";
-import { fechaLocalSchema } from "@/domains/scheduling/application/fecha-local";
-import { inicioSemana } from "@/domains/scheduling/domain/semana";
+import {
+  fechaLocalSchema,
+  instanteDeFechaLocal,
+} from "@/domains/scheduling/application/fecha-local";
 import {
   disponibilidadCubre,
   intervalosSolapan,
@@ -38,7 +40,11 @@ export class CreateTurnoCommand {
       return fail(new DomainError("No autorizado", "NO_AUTORIZADO"));
     }
 
-    if (input.fin.getTime() <= input.inicio.getTime()) {
+    // El tablero manda horas de reloj del local: se convierten con su zona.
+    const inicio = instanteDeFechaLocal(input.inicio, local.zonaHoraria);
+    const fin = instanteDeFechaLocal(input.fin, local.zonaHoraria);
+
+    if (fin.getTime() <= inicio.getTime()) {
       return fail(
         new DomainError(
           "La hora de fin debe ser posterior al inicio",
@@ -58,14 +64,9 @@ export class CreateTurnoCommand {
       );
     }
 
-    const turnosSemana = await this.repo.turnosDeLocalEnSemana(
-      input.localId,
-      inicioSemana(input.inicio),
-    );
-    const solapa = turnosSemana.some(
-      (t) =>
-        t.usuarioId === input.usuarioId &&
-        intervalosSolapan({ inicio: input.inicio, fin: input.fin }, t),
+    const cercanos = await this.repo.turnosDeLocalEnRango(input.localId, inicio, fin);
+    const solapa = cercanos.some(
+      (t) => t.usuarioId === input.usuarioId && intervalosSolapan({ inicio, fin }, t),
     );
     if (solapa) {
       return fail(
@@ -78,10 +79,7 @@ export class CreateTurnoCommand {
 
     const advertencias: string[] = [];
     if (
-      !disponibilidadCubre(empleadoDestino.disponibilidad, {
-        inicio: input.inicio,
-        fin: input.fin,
-      })
+      !disponibilidadCubre(empleadoDestino.disponibilidad, { inicio, fin }, local.zonaHoraria)
     ) {
       advertencias.push(
         "El empleado no tiene disponibilidad declarada para esta franja",
@@ -90,8 +88,8 @@ export class CreateTurnoCommand {
 
     const { id } = await this.repo.crearTurno({
       usuarioId: input.usuarioId,
-      inicio: input.inicio,
-      fin: input.fin,
+      inicio,
+      fin,
       metadata: { origen: "manual" },
     });
 
