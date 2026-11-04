@@ -62,3 +62,7 @@ next-env.d.ts
 /playwright-report
 /blob-report
 /playwright/.cache
+
+# live testing (docs/PLAN-live-testing.md)
+/.next-live
+/live/out
