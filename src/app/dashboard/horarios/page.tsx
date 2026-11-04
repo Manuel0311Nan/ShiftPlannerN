@@ -7,6 +7,7 @@ import { HorarioSemanaBoard } from "@/domains/scheduling/ui/horario-semana-board
 import type { TurnoVista } from "@/domains/scheduling/ui/board-utils";
 import { GenerateForm } from "./generate-form";
 import { SemanaNav } from "@/domains/scheduling/ui/semana-nav";
+import { resolverLocalVisible } from "@/domains/scheduling/application/local-visible";
 
 function lunesDeEstaSemana(): Date {
   const hoy = new Date();
@@ -102,12 +103,12 @@ export default async function HorariosPage({
           orderBy: { nombre: "asc" },
         })
       : await prisma.local.findMany({
-          where: { managerId: usuarioId },
+          where: { managerId: usuarioId, empresaId },
           select: { id: true, nombre: true },
           orderBy: { nombre: "asc" },
         });
 
-  const localId = params.localId ?? locales[0]?.id;
+  const localId = resolverLocalVisible(locales, params.localId);
 
   const [turnos, empleados, plantilla] = localId
     ? await Promise.all([
@@ -121,12 +122,12 @@ export default async function HorariosPage({
           orderBy: { inicio: "asc" },
         }),
         prisma.usuario.findMany({
-          where: { localId, rol: "EMPLOYEE" },
+          where: { localId, empresaId, rol: "EMPLOYEE" },
           select: { id: true, nombre: true },
           orderBy: { nombre: "asc" },
         }),
         prisma.plantillaTurno.findMany({
-          where: { localId },
+          where: { localId, empresaId },
           select: { diaSemana: true, personasRequeridas: true },
         }),
       ])
