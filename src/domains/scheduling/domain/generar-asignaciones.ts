@@ -1,5 +1,6 @@
 import { DIAS_SEMANA, type DiaSemana } from "@/shared/kernel/dia-semana";
 import { minutos, unionCubre } from "@/shared/kernel/intervalos";
+import { instanteEn, sumarDias, type FechaCivil } from "@/shared/kernel/zona-horaria";
 
 export { minutos };
 
@@ -115,22 +116,19 @@ export function generarAsignaciones(
   return { asignaciones, huecos };
 }
 
-/** Convierte un bloque (día de la semana + horas) en fechas reales para una semana concreta. */
+/**
+ * Convierte un bloque (día de la semana + horas de reloj del local) en
+ * instantes reales de una semana concreta. `semana` es el lunes como fecha de
+ * calendario y `zona` la del local: nunca la del servidor.
+ */
 export function calcularFechasBloque(
-  semanaInicio: Date,
+  semana: FechaCivil,
   bloque: { diaSemana: DiaSemana; horaInicio: string; horaFin: string },
+  zona: string,
 ): { inicio: Date; fin: Date } {
-  const offset = DIAS_SEMANA.indexOf(bloque.diaSemana);
-  const fecha = new Date(semanaInicio);
-  fecha.setDate(fecha.getDate() + offset);
-
-  const [horaInicioH, horaInicioM] = bloque.horaInicio.split(":").map(Number);
-  const [horaFinH, horaFinM] = bloque.horaFin.split(":").map(Number);
-
-  const inicio = new Date(fecha);
-  inicio.setHours(horaInicioH, horaInicioM, 0, 0);
-  const fin = new Date(fecha);
-  fin.setHours(horaFinH, horaFinM, 0, 0);
-
-  return { inicio, fin };
+  const fecha = sumarDias(semana, DIAS_SEMANA.indexOf(bloque.diaSemana));
+  return {
+    inicio: instanteEn(fecha, bloque.horaInicio, zona),
+    fin: instanteEn(fecha, bloque.horaFin, zona),
+  };
 }

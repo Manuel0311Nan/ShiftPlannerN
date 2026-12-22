@@ -4,7 +4,7 @@ import {
   puedeGestionarLocal,
   type TurnoCommandContext,
 } from "@/domains/scheduling/application/turno-authz";
-import { inicioSemana } from "@/domains/scheduling/domain/semana";
+import { instanteDeFechaLocal } from "@/domains/scheduling/application/fecha-local";
 import {
   disponibilidadCubre,
   intervalosSolapan,
@@ -12,8 +12,9 @@ import {
 
 export type ReposicionarTurnoArgs = {
   turnoId: string;
-  inicio: Date;
-  fin: Date;
+  /** "YYYY-MM-DDTHH:MM" en hora del local del turno. */
+  inicio: string;
+  fin: string;
   /** Empleado destino; si se omite se mantiene el actual del turno. */
   reasignarA?: string;
   context: TurnoCommandContext;
@@ -37,7 +38,10 @@ export async function reposicionarTurno(
     return fail(new DomainError("No autorizado", "NO_AUTORIZADO"));
   }
 
-  if (args.fin.getTime() <= args.inicio.getTime()) {
+  const inicio = instanteDeFechaLocal(args.inicio, turno.zonaHoraria);
+  const fin = instanteDeFechaLocal(args.fin, turno.zonaHoraria);
+
+  if (fin.getTime() <= inicio.getTime()) {
     return fail(
       new DomainError("La hora de fin debe ser posterior al inicio", "HORAS_INVERTIDAS"),
     );
@@ -64,15 +68,12 @@ export async function reposicionarTurno(
     );
   }
 
-  const turnosSemana = await repo.turnosDeLocalEnSemana(
-    turno.localId,
-    inicioSemana(args.inicio),
-  );
-  const solapa = turnosSemana.some(
+  const cercanos = await repo.turnosDeLocalEnRango(turno.localId, inicio, fin);
+  const solapa = cercanos.some(
     (t) =>
       t.id !== turno.id &&
       t.usuarioId === nuevoUsuarioId &&
-      intervalosSolapan({ inicio: args.inicio, fin: args.fin }, t),
+      intervalosSolapan({ inicio, fin }, t),
   );
   if (solapa) {
     return fail(
@@ -82,10 +83,7 @@ export async function reposicionarTurno(
 
   const advertencias: string[] = [];
   if (
-    !disponibilidadCubre(empleadoDestino.disponibilidad, {
-      inicio: args.inicio,
-      fin: args.fin,
-    })
+    !disponibilidadCubre(empleadoDestino.disponibilidad, { inicio, fin }, turno.zonaHoraria)
   ) {
     advertencias.push(
       "El empleado no tiene disponibilidad declarada para esta franja",
@@ -93,8 +91,8 @@ export async function reposicionarTurno(
   }
 
   await repo.moverTurno(turno.id, {
-    inicio: args.inicio,
-    fin: args.fin,
+    inicio,
+    fin,
     usuarioId: nuevoUsuarioId,
   });
 

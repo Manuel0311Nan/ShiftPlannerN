@@ -95,14 +95,14 @@ function BoardInner({
   function handleMoverDia(turnoId: string, indiceDestino: number) {
     const turno = turnos.find((t) => t.id === turnoId);
     if (!turno) return;
-    const { inicioIso, finIso } = moverADia(turno, lunes, indiceDestino);
+    const { inicioLocal, finLocal } = moverADia(turno, lunes, indiceDestino);
     conOptimismo(
-      (prev) => prev.map((t) => (t.id === turnoId ? { ...t, inicioIso, finIso } : t)),
+      (prev) => prev.map((t) => (t.id === turnoId ? { ...t, inicioLocal, finLocal } : t)),
       () =>
         moveTurnoAction({
           turnoId,
-          inicio: toLocalDateTime(new Date(inicioIso)),
-          fin: toLocalDateTime(new Date(finIso)),
+          inicio: toLocalDateTime(new Date(inicioLocal)),
+          fin: toLocalDateTime(new Date(finLocal)),
         }),
     );
   }
@@ -110,8 +110,8 @@ function BoardInner({
   function handleEditarHoras(turnoId: string, horaInicio: string, horaFin: string) {
     const turno = turnos.find((t) => t.id === turnoId);
     if (!turno) return;
-    const nuevoInicio = conHora(turno.inicioIso, horaInicio);
-    const nuevoFin = conHora(turno.inicioIso, horaFin);
+    const nuevoInicio = conHora(turno.inicioLocal, horaInicio);
+    const nuevoFin = conHora(turno.inicioLocal, horaFin);
     if (nuevoFin.getTime() <= nuevoInicio.getTime()) {
       toast.add({
         title: "Horas inválidas",
@@ -124,7 +124,7 @@ function BoardInner({
       (prev) =>
         prev.map((t) =>
           t.id === turnoId
-            ? { ...t, inicioIso: nuevoInicio.toISOString(), finIso: nuevoFin.toISOString() }
+            ? { ...t, inicioLocal: toLocalDateTime(nuevoInicio), finLocal: toLocalDateTime(nuevoFin) }
             : t,
         ),
       () =>
@@ -150,8 +150,8 @@ function BoardInner({
       () =>
         moveTurnoAction({
           turnoId,
-          inicio: toLocalDateTime(new Date(turno.inicioIso)),
-          fin: toLocalDateTime(new Date(turno.finIso)),
+          inicio: toLocalDateTime(new Date(turno.inicioLocal)),
+          fin: toLocalDateTime(new Date(turno.finLocal)),
           usuarioId,
         }),
     );
@@ -173,8 +173,8 @@ function BoardInner({
     const empleado = empleados.find((e) => e.id === usuarioId);
     const fecha = new Date(lunes);
     fecha.setDate(fecha.getDate() + indice);
-    const inicio = conHora(fecha.toISOString(), horaInicio);
-    const fin = conHora(fecha.toISOString(), horaFin);
+    const inicio = conHora(toLocalDateTime(fecha), horaInicio);
+    const fin = conHora(toLocalDateTime(fecha), horaFin);
     const tempId = `temp-${tempIdRef.current++}`;
 
     conOptimismo(
@@ -184,8 +184,8 @@ function BoardInner({
           id: tempId,
           usuarioId,
           usuarioNombre: empleado?.nombre ?? "",
-          inicioIso: inicio.toISOString(),
-          finIso: fin.toISOString(),
+          inicioLocal: toLocalDateTime(inicio),
+          finLocal: toLocalDateTime(fin),
           origen: "manual",
         },
       ],
@@ -206,7 +206,7 @@ function BoardInner({
     const turno = turnos.find((t) => t.id === active.id);
     if (!turno) return;
     // Si se suelta en el mismo día, no hay cambio que persistir.
-    if ((new Date(turno.inicioIso).getDay() + 6) % 7 === indiceDestino) return;
+    if ((new Date(turno.inicioLocal).getDay() + 6) % 7 === indiceDestino) return;
     handleMoverDia(String(active.id), indiceDestino);
   }
 
@@ -217,10 +217,10 @@ function BoardInner({
         fecha.setDate(fecha.getDate() + indice);
         const turnosDia = turnos
           .filter((t) => {
-            const d = new Date(t.inicioIso);
+            const d = new Date(t.inicioLocal);
             return (d.getDay() + 6) % 7 === indice;
           })
-          .sort((a, b) => a.inicioIso.localeCompare(b.inicioIso));
+          .sort((a, b) => a.inicioLocal.localeCompare(b.inicioLocal));
         return (
           <DayColumn
             key={dia.value}
@@ -254,7 +254,7 @@ function BoardInner({
   // plantilla del local (personas requeridas por día).
   const turnosPorDia = [0, 0, 0, 0, 0, 0, 0];
   for (const t of turnos) {
-    turnosPorDia[(new Date(t.inicioIso).getDay() + 6) % 7] += 1;
+    turnosPorDia[(new Date(t.inicioLocal).getDay() + 6) % 7] += 1;
   }
   const totalRequeridas = requeridasPorDia.reduce((a, b) => a + b, 0);
   const cubiertas = requeridasPorDia.reduce(

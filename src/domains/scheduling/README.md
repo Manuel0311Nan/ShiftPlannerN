@@ -8,33 +8,62 @@ este archivo; las decisiones firmes del motor viven aquí.
 El motor es un **ILP (programación lineal entera)** agnóstico del solver: el
 dominio construye un `ModeloILP` (`domain/generar-asignaciones-ilp.ts`,
 `domain/modelo-ilp.ts`) y un adaptador de infraestructura lo resuelve con
-**yalps** (`infrastructure/yalps-solver.ts`, puerto `ScheduleSolver`). Así el
-solver es intercambiable sin tocar dominio ni use case.
+**HiGHS** (`infrastructure/highs-solver.ts`, paquete `highs`, WebAssembly;
+puerto `ScheduleSolver`). Así el solver es intercambiable sin tocar dominio ni
+use case.
 
-> Nota histórica: existió un heurístico greedy previo
-> (`domain/generar-asignaciones.ts`); de ahí se reutilizan las funciones puras
-> `cubreDisponibilidad`, `seSuperponen`, `duracionHoras` y
-> `calcularFechasBloque`. La generación real usa el ILP. La función
-> `generarAsignaciones` de ese archivo ya no la llama nadie.
+> **Cambio de solver (2026-12, decisión tomada):** antes se usaba yalps. Con
+> los 7 clientes del live testing, yalps no encontraba ninguna solución en 8 s
+> en 4 de 15 locales y caía al heurístico (LT-03); HiGHS da el óptimo
+> demostrado en los 15 en menos de 0,5 s. El adaptador traduce el modelo a
+> formato CPLEX LP con nombres cortos (`v0`, `c0`…). `next.config.ts` deja
+> `highs` fuera del bundle y fuerza a que `highs.wasm` viaje con las funciones.
 
 Estructura del modelo (variables/restricciones principales):
 
 - `x__w__b` (binaria): trabajador `w` cubre el bloque `b`. Solo se crea para
-  pares disponibles. Recompensa cobertura en el objetivo. "Disponible" se
-  evalúa sobre la **unión** de las franjas del trabajador ese día
-  (`cubreDisponibilidad` → `shared/kernel/intervalos.ts`), no franja a franja:
-  quien declara 09:00-14:00 y 14:00-22:00 puede cubrir un turno de 12:00-18:00.
-- Cobertura: `Σ_w x ≤ personasRequeridas` por bloque.
+  pares posibles: disponible para el bloque entero (sobre la **unión** de sus
+  franjas del día, `cubreDisponibilidad` → `shared/kernel/intervalos.ts`) y sin
+  chocar con un turno manual suyo. Quien declara 09:00-14:00 y 14:00-22:00
+  puede cubrir un turno de 12:00-18:00.
+- Cobertura: `Σ_w x ≤ personasRequeridas` por bloque (descontadas las plazas
+  que ya cubren turnos manuales idénticos al bloque).
 - No-solape: pares de bloques solapados del mismo día, `≤ 1`.
 - Partido: aux `p__w__día` con `2·p − Σ x ≤ 0`.
-- Mínimos por tipo (apertura/cierre/partido): duros, o blandos con slack
-  penalizado en el modelo elástico.
+- Días: aux `d__w__día` con `x_b ≤ d` por bloque (formulación desagregada) y
+  `Σ d ≤ 7 − diasLibres − días con turno manual`.
+- Horas: tope duro `Σ dur·x ≤ tope − horas manuales`.
 - Equidad: minimizar la carga máxima `H` (objetivo secundario).
 
-Ante infactibilidad de las condiciones duras, en vez de abortar se resuelve un
-**modelo elástico** (mínimos blandos con slack) para generar lo posible y
-reportar qué queda por cubrir a mano (`condicionesIncumplidas`,
-`horasIncumplidas`, `huecos`).
+**Un solo modelo, elástico y con objetivo positivo.** La generación resuelve
+un único modelo siempre factible en el que los mínimos son *logros premiados*:
+`cond__w__tipo ∈ [0, mínimo]` con `cond ≤ Σ términos`, y
+`horas__w ∈ [0, contrato − manuales]` con `horas ≤ Σ dur·x`. Pesos
+(`PESOS`): condición 1000 > plaza cubierta 100 > hora de contrato 10 >
+equidad 0,1. Que el objetivo sea una suma de logros positivos importa: con el
+formato anterior (penalizaciones negativas de 10⁶) la tolerancia relativa del
+branch-and-bound no se aplicaba nunca. `construirModelo` (duro, puede ser
+infactible) se conserva para pruebas.
+
+Si el solver agota el tiempo (8 s) con una solución entera, se usa; si no da
+ninguna o falla, se usa el heurístico greedy de respaldo
+(`domain/generar-asignaciones-fallback.ts`, resultado `aproximado`).
+
+**Lo que se reporta se mide siempre sobre el horario final**
+(`domain/evaluar-horario.ts`): huecos, condiciones incumplidas y horas por
+debajo de contrato (redondeadas a la media hora en un único sitio,
+`redondearHoras`), venga el horario del óptimo, del incumbente o del heurístico.
+`completo` = sin huecos y sin condiciones incumplidas; las horas por debajo de
+contrato son informativas y no hacen el horario "parcial".
+
+## Turnos manuales al regenerar (decisión tomada)
+
+Regenerar reemplaza solo los turnos con `metadata.generado = true`; el resto
+(manuales) se conserva y **el motor los descuenta**: sus horas cuentan para el
+tope y el contrato, sus días para el tope de días, no se asigna nada que se
+solape con ellos, y un manual que coincide exactamente con un bloque de la
+plantilla ocupa una de sus plazas. Los manuales no cuentan para los mínimos por
+tipo (un manual no tiene por qué casar con un bloque).
 
 `PlantillaTurno` define el horario semanal del local (bloques por día);
 `Disponibilidad` la del trabajador (día por día).

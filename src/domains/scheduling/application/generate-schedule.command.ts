@@ -1,37 +1,47 @@
 import { z } from "zod";
 import {
   calcularFechasBloque,
-  minutos as minutosDeHora,
   type BloqueRequerido,
 } from "@/domains/scheduling/domain/generar-asignaciones";
 import {
-  construirModelo,
   construirModeloElastico,
   interpretarSolucion,
+  type CargaPrevia,
+  type FranjaSemanal,
 } from "@/domains/scheduling/domain/generar-asignaciones-ilp";
 import { generarAsignacionesFallback } from "@/domains/scheduling/domain/generar-asignaciones-fallback";
+import {
+  descontarCubiertosAMano,
+  evaluarHorario,
+  type Asignacion,
+} from "@/domains/scheduling/domain/evaluar-horario";
 import type { Rol } from "@/domains/identity/domain/usuario.entity";
 import type { TipoTurno } from "@/shared/kernel/tipo-turno";
+import type { DiaSemana } from "@/shared/kernel/dia-semana";
 import { DomainError, fail, ok, type Result } from "@/shared/kernel/result";
 import type {
   EmpleadoParaOptimizacion,
   GenerateScheduleRepository,
+  TurnoExistente,
 } from "@/domains/scheduling/application/ports/generate-schedule-repository.port";
 import type { ScheduleSolver } from "@/domains/scheduling/application/ports/schedule-solver.port";
+import {
+  diaSemanaDe,
+  esFechaCivil,
+  fechaCivilDe,
+  horaCivilDe,
+  lunesDe,
+  rangoSemana,
+} from "@/shared/kernel/zona-horaria";
 
-// No usar z.coerce.date(): un string "YYYY-MM-DD" se interpreta como
-// medianoche UTC, pero el resto del feature (página de horarios, helper
-// de fechas) trabaja en medianoche local — parsear a mano evita que
-// "el lunes" represente momentos distintos según dónde se construya.
 export const generateScheduleInputSchema = z.object({
   localId: z.string().min(1),
+  // Fecha de calendario "YYYY-MM-DD", normalizada al lunes. Los instantes se
+  // calculan con la zona del local, nunca con la del servidor (LT-02).
   semanaInicio: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .transform((value) => {
-      const [year, month, day] = value.split("-").map(Number);
-      return new Date(year, month - 1, day);
-    }),
+    .refine(esFechaCivil, "Fecha inválida")
+    .transform((value) => lunesDe(value)),
   // El checkbox llega como "on" (marcado) o ausente; lo normalizamos a boolean.
   permitirHorasExtra: z
     .union([z.literal("on"), z.boolean()])
@@ -62,25 +72,60 @@ export type HorasIncumplidas = { usuarioNombre: string; faltan: number };
 
 export type GenerateScheduleResult = {
   generado: boolean;
-  /** true si se generó lo posible pero quedaron condiciones sin cubrir. */
+  /** Todas las plazas cubiertas y todas las condiciones cumplidas. */
+  completo: boolean;
+  /**
+   * Quedan plazas sin cubrir o condiciones sin cumplir. NO depende de las
+   * horas de contrato: que alguien quede por debajo es informativo (LT-08).
+   */
   parcial: boolean;
   /**
-   * true si el horario se generó con el heurístico de respaldo porque el
-   * optimizador exacto no resolvió a tiempo. Cumple las restricciones duras,
-   * pero puede no ser óptimo en reparto/mínimos por tipo.
+   * true si el horario salió del heurístico de respaldo porque el optimizador
+   * no dio ninguna solución (error o tiempo agotado sin solución).
    */
   aproximado: boolean;
   turnosCreados: number;
+  /** Turnos manuales de la semana que el motor ha respetado (LT-05). */
+  turnosManuales: number;
   huecos: HuecoReporte[];
   condicionesIncumplidas: CondicionIncumplida[];
-  /** Trabajadores que no alcanzan sus horas de contrato, con las horas que faltan. */
+  /** Trabajadores por debajo de sus horas de contrato, con las horas que faltan. */
   horasIncumplidas: HorasIncumplidas[];
 };
 
 /** Traza de diagnóstico a la consola del servidor (solo fuera de producción). */
 function log(paso: string, datos: Record<string, unknown>): void {
-  if (process.env.NODE_ENV === "production") return;
+  if (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "test") return;
   console.log(`[generate-schedule] ${paso}`, datos);
+}
+
+type ManualCivil = FranjaSemanal & { usuarioId: string; horas: number; fecha: string };
+
+/** Pasa los turnos manuales a hora de reloj del local. */
+function manualesEnHoraLocal(turnos: TurnoExistente[], zona: string): ManualCivil[] {
+  return turnos.map((t) => {
+    const fecha = fechaCivilDe(t.inicio, zona);
+    // Un turno que acaba otro día (nocturno) ocupa hasta el final de su día.
+    const horaFin = fechaCivilDe(t.fin, zona) === fecha ? horaCivilDe(t.fin, zona) : "24:00";
+    return {
+      usuarioId: t.usuarioId,
+      fecha,
+      diaSemana: diaSemanaDe(t.inicio, zona),
+      horaInicio: horaCivilDe(t.inicio, zona),
+      horaFin,
+      horas: (t.fin.getTime() - t.inicio.getTime()) / 3_600_000,
+    };
+  });
+}
+
+function cargaPrevia(usuarioId: string, manuales: ManualCivil[]): CargaPrevia | undefined {
+  const suyos = manuales.filter((m) => m.usuarioId === usuarioId);
+  if (suyos.length === 0) return undefined;
+  return {
+    horas: suyos.reduce((h, m) => h + m.horas, 0),
+    dias: [...new Set(suyos.map((m) => m.diaSemana))] as DiaSemana[],
+    franjas: suyos.map(({ diaSemana, horaInicio, horaFin }) => ({ diaSemana, horaInicio, horaFin })),
+  };
 }
 
 export class GenerateScheduleCommand {
@@ -106,178 +151,128 @@ export class GenerateScheduleCommand {
       );
     }
 
-    log("inicio", { localId: input.localId });
-    const bloques = await this.repo.bloquesDeLocal(input.localId);
-    const empleados = await this.repo.empleadosParaOptimizacion(
-      input.localId,
-      input.semanaInicio,
-    );
+    const zona = local.zonaHoraria;
+    const rango = rangoSemana(input.semanaInicio, zona);
+    const [plantilla, empleadosBase, turnosManuales] = await Promise.all([
+      this.repo.bloquesDeLocal(input.localId),
+      this.repo.empleadosParaOptimizacion(input.localId, input.semanaInicio),
+      this.repo.turnosManualesDeSemana(input.localId, rango),
+    ]);
+
+    // Turnos manuales (LT-05): ocupan plazas de la plantilla, horas, días y
+    // franjas de su trabajador. Se conservan al regenerar, así que el motor
+    // rellena alrededor de ellos.
+    const manuales = manualesEnHoraLocal(turnosManuales, zona);
+    const bloques = descontarCubiertosAMano(plantilla, manuales);
+    const empleados: EmpleadoParaOptimizacion[] = empleadosBase.map((e) => ({
+      ...e,
+      previo: cargaPrevia(e.id, manuales),
+    }));
     log("datos cargados", {
+      localId: input.localId,
+      zona,
       bloques: bloques.length,
       empleados: empleados.length,
+      manuales: manuales.length,
     });
 
-    const bloquePorId = new Map(bloques.map((b) => [b.id, b]));
-    const mapearHuecos = (
-      huecos: { bloqueId: string; faltan: number }[],
-    ): HuecoReporte[] =>
-      huecos.map((hueco) => {
-        const bloque = bloquePorId.get(hueco.bloqueId)!;
-        return {
-          dia: bloque.diaSemana,
-          nombre: bloque.nombre,
-          horaInicio: bloque.horaInicio,
-          horaFin: bloque.horaFin,
-          faltan: hueco.faltan,
-        };
-      });
-
-    const { modelo, meta } = construirModelo({
+    const { asignaciones, aproximado } = await this.asignar(
       bloques,
       empleados,
-      permitirHorasExtra: input.permitirHorasExtra,
-    });
-    log("modelo construido", {
-      variables: Object.keys(modelo.variables).length,
-      binarias: modelo.binarias.length,
-      restricciones: Object.keys(modelo.restricciones).length,
-    });
-    const t0 = Date.now();
-    const solucion = this.solver.resolver(modelo);
-    log("modelo resuelto", { status: solucion.status, ms: Date.now() - t0 });
-
-    const nombrePorId = new Map(empleados.map((e) => [e.id, e.nombre]));
-
-    // Si el modelo exacto agota el tiempo, no reintentamos con el elástico (aún
-    // más grande): caemos directos al heurístico de respaldo, que siempre
-    // devuelve un horario rápido cumpliendo las restricciones duras.
-    if (solucion.status === "timedout") {
-      return this.generarConFallback(input, bloques, empleados, mapearHuecos, bloquePorId);
-    }
-
-    // Ante infactibilidad de las condiciones duras: en vez de abortar, generamos
-    // lo que sí es posible con el modelo elástico (mínimos blandos) y reportamos
-    // qué condiciones quedan por cubrir a mano. La única fuente de infactibilidad
-    // son los mínimos por tipo, así que el elástico da la mejor precarga posible.
-    if (solucion.status !== "optimal") {
-      const elastico = construirModeloElastico({
-        bloques,
-        empleados,
-        permitirHorasExtra: input.permitirHorasExtra,
-      });
-      const te = Date.now();
-      const diagnostico = this.solver.resolver(elastico.modelo);
-      log("elástico resuelto", { status: diagnostico.status, ms: Date.now() - te });
-      // El elástico también puede agotar el tiempo: mismo respaldo greedy.
-      if (diagnostico.status === "timedout") {
-        return this.generarConFallback(
-          input,
-          bloques,
-          empleados,
-          mapearHuecos,
-          bloquePorId,
-        );
-      }
-      const { asignaciones, huecos, deficits, horasDeficits } =
-        interpretarSolucion(diagnostico, elastico.meta);
-      const condicionesIncumplidas: CondicionIncumplida[] = deficits.map(
-        (deficit) => ({
-          usuarioNombre: nombrePorId.get(deficit.usuarioId) ?? "",
-          tipo: deficit.tipo,
-          faltan: deficit.faltan,
-        }),
-      );
-      const horasIncumplidas: HorasIncumplidas[] = horasDeficits.map(
-        (deficit) => ({
-          usuarioNombre: nombrePorId.get(deficit.usuarioId) ?? "",
-          faltan: deficit.faltan,
-        }),
-      );
-
-      const turnosCreados = await this.persistir(input, asignaciones, bloquePorId);
-      return ok({
-        generado: turnosCreados > 0,
-        parcial: true,
-        aproximado: false,
-        turnosCreados,
-        huecos: mapearHuecos(huecos),
-        condicionesIncumplidas,
-        horasIncumplidas,
-      });
-    }
-
-    const { asignaciones, huecos } = interpretarSolucion(solucion, meta);
-    const turnosCreados = await this.persistir(input, asignaciones, bloquePorId);
-
-    return ok({
-      generado: true,
-      parcial: false,
-      aproximado: false,
-      turnosCreados,
-      huecos: mapearHuecos(huecos),
-      condicionesIncumplidas: [],
-      horasIncumplidas: [],
-    });
-  }
-
-  /**
-   * Genera con el heurístico greedy cuando el ILP no resuelve a tiempo. Siempre
-   * devuelve un horario (cumpliendo restricciones duras) marcado `aproximado`,
-   * con los huecos y el déficit de horas de contrato que hayan quedado.
-   */
-  private async generarConFallback(
-    input: GenerateScheduleInput,
-    bloques: BloqueRequerido[],
-    empleados: EmpleadoParaOptimizacion[],
-    mapearHuecos: (h: { bloqueId: string; faltan: number }[]) => HuecoReporte[],
-    bloquePorId: Map<string, BloqueRequerido>,
-  ): Promise<Result<GenerateScheduleResult>> {
-    log("usando heurístico de respaldo", { empleados: empleados.length });
-    const { asignaciones, huecos } = generarAsignacionesFallback(
-      bloques,
-      empleados,
-      { permitirHorasExtra: input.permitirHorasExtra },
+      input.permitirHorasExtra,
     );
 
-    const horasPorEmpleado = new Map<string, number>();
-    for (const a of asignaciones) {
-      const bloque = bloquePorId.get(a.bloqueId)!;
-      const dur =
-        (minutosDeHora(bloque.horaFin) - minutosDeHora(bloque.horaInicio)) / 60;
-      horasPorEmpleado.set(a.usuarioId, (horasPorEmpleado.get(a.usuarioId) ?? 0) + dur);
-    }
-    const horasIncumplidas: HorasIncumplidas[] = empleados
-      .map((e) => ({
-        usuarioNombre: e.nombre,
-        faltan: e.horasContrato - (horasPorEmpleado.get(e.id) ?? 0),
-      }))
-      .filter((h) => h.faltan > 0);
+    // Lo que se reporta se mide sobre el horario final, sea cual sea el camino
+    // que lo produjo (LT-04).
+    const evaluacion = evaluarHorario(bloques, empleados, asignaciones);
+    const bloquePorId = new Map(bloques.map((b) => [b.id, b]));
+    const nombrePorId = new Map(empleados.map((e) => [e.id, e.nombre]));
 
-    const turnosCreados = await this.persistir(input, asignaciones, bloquePorId);
+    const huecos: HuecoReporte[] = evaluacion.huecos.map((hueco) => {
+      const bloque = bloquePorId.get(hueco.bloqueId)!;
+      return {
+        dia: bloque.diaSemana,
+        nombre: bloque.nombre,
+        horaInicio: bloque.horaInicio,
+        horaFin: bloque.horaFin,
+        faltan: hueco.faltan,
+      };
+    });
+    const condicionesIncumplidas = evaluacion.condicionesIncumplidas.map((d) => ({
+      usuarioNombre: nombrePorId.get(d.usuarioId) ?? "",
+      tipo: d.tipo,
+      faltan: d.faltan,
+    }));
+    const horasIncumplidas = evaluacion.horasIncumplidas.map((d) => ({
+      usuarioNombre: nombrePorId.get(d.usuarioId) ?? "",
+      faltan: d.faltan,
+    }));
+
+    const turnosCreados = await this.persistir(input, asignaciones, bloquePorId, zona, rango);
+    const completo = huecos.length === 0 && condicionesIncumplidas.length === 0;
+
     return ok({
-      generado: turnosCreados > 0,
-      parcial: huecos.length > 0 || horasIncumplidas.length > 0,
-      aproximado: true,
+      generado: turnosCreados > 0 || manuales.length > 0,
+      completo,
+      parcial: !completo,
+      aproximado,
       turnosCreados,
-      huecos: mapearHuecos(huecos),
-      condicionesIncumplidas: [],
+      turnosManuales: manuales.length,
+      huecos,
+      condicionesIncumplidas,
       horasIncumplidas,
     });
   }
 
-  /** Reemplaza los turnos generados de la semana por las asignaciones dadas. */
+  /**
+   * Un único modelo (elástico, siempre factible). Si el solver da una solución
+   * —óptima o la mejor encontrada antes del límite de tiempo— se usa; solo si
+   * no da ninguna (o falla) se cae al heurístico de respaldo.
+   */
+  private async asignar(
+    bloques: BloqueRequerido[],
+    empleados: EmpleadoParaOptimizacion[],
+    permitirHorasExtra: boolean,
+  ): Promise<{ asignaciones: Asignacion[]; aproximado: boolean }> {
+    const { modelo, meta } = construirModeloElastico({ bloques, empleados, permitirHorasExtra });
+    const t0 = Date.now();
+    try {
+      const solucion = await this.solver.resolver(modelo);
+      log("modelo resuelto", {
+        status: solucion.status,
+        conSolucion: solucion.tieneSolucion ?? solucion.status === "optimal",
+        ms: Date.now() - t0,
+      });
+      if (solucion.tieneSolucion ?? solucion.status === "optimal") {
+        return { asignaciones: interpretarSolucion(solucion, meta).asignaciones, aproximado: false };
+      }
+    } catch (error) {
+      // Un fallo del solver (p. ej. al cargar el WASM) no debe dejar al manager
+      // sin horario: se registra y se usa el heurístico.
+      console.error("[generate-schedule] fallo del solver, uso el heurístico:", error);
+    }
+    log("usando heurístico de respaldo", { empleados: empleados.length });
+    const { asignaciones } = generarAsignacionesFallback(bloques, empleados, { permitirHorasExtra });
+    return { asignaciones, aproximado: true };
+  }
+
+  /**
+   * Reemplaza, en una sola transacción, los turnos generados de la semana por
+   * las asignaciones dadas. Las fechas salen de la zona del local.
+   */
   private async persistir(
     input: GenerateScheduleInput,
-    asignaciones: { usuarioId: string; bloqueId: string }[],
+    asignaciones: Asignacion[],
     bloquePorId: Map<string, BloqueRequerido>,
+    zona: string,
+    rango: { inicio: Date; fin: Date },
   ): Promise<number> {
-    await this.repo.borrarTurnosGenerados(input.localId, input.semanaInicio);
     const turnos = asignaciones.map((asignacion) => {
       const bloque = bloquePorId.get(asignacion.bloqueId)!;
-      const { inicio, fin } = calcularFechasBloque(input.semanaInicio, bloque);
+      const { inicio, fin } = calcularFechasBloque(input.semanaInicio, bloque, zona);
       return { usuarioId: asignacion.usuarioId, inicio, fin };
     });
-    await this.repo.crearTurnos(turnos);
+    await this.repo.reemplazarTurnosGenerados(input.localId, rango, turnos);
     return turnos.length;
   }
 }

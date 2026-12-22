@@ -1,4 +1,5 @@
 import { DIAS_SEMANA, type DiaSemana } from "@/shared/kernel/dia-semana";
+import { diaSemanaDeFecha, type FechaCivil } from "@/shared/kernel/zona-horaria";
 
 /**
  * Agregaciones puras del panel de resumen. Todo lo que aquí se calcula sale de
@@ -6,11 +7,19 @@ import { DIAS_SEMANA, type DiaSemana } from "@/shared/kernel/dia-semana";
  * (no hay fichajes) ni coste laboral (no hay tarifa) se derivan aquí.
  */
 
+/**
+ * Turno ya traducido a la hora de reloj de SU local (el repositorio aplica la
+ * zona de cada local). Así se pueden agregar locales de zonas distintas sin
+ * que la zona del servidor intervenga.
+ */
 export type TurnoDelPeriodo = {
   usuarioId: string;
   usuarioNombre: string;
-  inicio: Date;
-  fin: Date;
+  fecha: FechaCivil;
+  horaInicio: string;
+  horaFin: string;
+  /** Duración real (en un cambio de hora puede no cuadrar con fin − inicio de reloj). */
+  horas: number;
 };
 
 export type BloquePlantillaResumen = {
@@ -46,17 +55,6 @@ export type BloqueHoy = {
   requeridas: number | null;
 };
 
-/** Lunes = 0, para indexar DIAS_SEMANA (que empieza en LUNES). */
-export function diaSemanaDe(fecha: Date): DiaSemana {
-  return DIAS_SEMANA[(fecha.getDay() + 6) % 7];
-}
-
-/** "HH:MM" en hora local, el mismo formato que guarda PlantillaTurno. */
-export function horaDe(fecha: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(fecha.getHours())}:${p(fecha.getMinutes())}`;
-}
-
 /** Mismos cortes que el saludo del panel: mañana < 12, tarde < 20, resto noche. */
 export function franjaDe(horaInicio: string): Franja {
   const hora = Number(horaInicio.split(":")[0]);
@@ -65,21 +63,9 @@ export function franjaDe(horaInicio: string): Franja {
   return "NOCHE";
 }
 
-function duracionEnHoras(turno: TurnoDelPeriodo): number {
-  return (turno.fin.getTime() - turno.inicio.getTime()) / 3_600_000;
-}
-
-function mismoDia(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
-
 /** Suma de horas de todos los turnos del periodo, redondeada a 1 decimal. */
 export function horasProgramadas(turnos: TurnoDelPeriodo[]): number {
-  const total = turnos.reduce((acc, turno) => acc + duracionEnHoras(turno), 0);
+  const total = turnos.reduce((acc, turno) => acc + turno.horas, 0);
   return Math.round(total * 10) / 10;
 }
 
@@ -89,16 +75,16 @@ export function horasProgramadas(turnos: TurnoDelPeriodo[]): number {
  */
 export function horasPorDia(
   turnos: TurnoDelPeriodo[],
-  hoy: Date,
+  hoy: FechaCivil,
 ): BarraDia[] {
   const horas = new Map<DiaSemana, number>();
   for (const turno of turnos) {
-    const dia = diaSemanaDe(turno.inicio);
-    horas.set(dia, (horas.get(dia) ?? 0) + duracionEnHoras(turno));
+    const dia = diaSemanaDeFecha(turno.fecha);
+    horas.set(dia, (horas.get(dia) ?? 0) + turno.horas);
   }
 
   const maximo = Math.max(0, ...horas.values());
-  const diaDeHoy = diaSemanaDe(hoy);
+  const diaDeHoy = diaSemanaDeFecha(hoy);
 
   return DIAS_SEMANA.map((dia) => {
     const total = horas.get(dia) ?? 0;
@@ -119,9 +105,9 @@ export function horasPorDia(
 export function bloquesDeHoy(
   turnos: TurnoDelPeriodo[],
   plantilla: BloquePlantillaResumen[],
-  hoy: Date,
+  hoy: FechaCivil,
 ): BloqueHoy[] {
-  const diaDeHoy = diaSemanaDe(hoy);
+  const diaDeHoy = diaSemanaDeFecha(hoy);
   const plantillaHoy = plantilla.filter((b) => b.diaSemana === diaDeHoy);
   const bloquePorClave = new Map(
     plantillaHoy.map((b) => [`${b.horaInicio}-${b.horaFin}`, b]),
@@ -151,9 +137,8 @@ export function bloquesDeHoy(
 
   // Luego los turnos reales, incluidos los manuales fuera de plantilla.
   for (const turno of turnos) {
-    if (!mismoDia(turno.inicio, hoy)) continue;
-    const horaInicio = horaDe(turno.inicio);
-    const horaFin = horaDe(turno.fin);
+    if (turno.fecha !== hoy) continue;
+    const { horaInicio, horaFin } = turno;
     const clave = `${horaInicio}-${horaFin}`;
 
     const existente = agrupados.get(clave);
@@ -190,7 +175,7 @@ export function turnosAbiertos(
 ): number {
   const asignadosPorClave = new Map<string, number>();
   for (const turno of turnos) {
-    const clave = `${diaSemanaDe(turno.inicio)}-${horaDe(turno.inicio)}-${horaDe(turno.fin)}`;
+    const clave = `${diaSemanaDeFecha(turno.fecha)}-${turno.horaInicio}-${turno.horaFin}`;
     asignadosPorClave.set(clave, (asignadosPorClave.get(clave) ?? 0) + 1);
   }
 

@@ -31,6 +31,7 @@ export class PrismaCreateUserRepository implements CreateUserRepository {
     rol: NuevoUsuarioRol;
     managerId: string | null;
     localNombre: string | null;
+    localZonaHoraria: string;
     plantilla: BloquePlantilla[];
     localId: string | null;
     disponibilidad: BloqueDisponibilidad[];
@@ -58,6 +59,7 @@ export class PrismaCreateUserRepository implements CreateUserRepository {
         const local = await tx.local.create({
           data: {
             nombre: input.localNombre!,
+            zonaHoraria: input.localZonaHoraria,
             empresaId: this.empresaId,
             managerId: usuario.id,
           },

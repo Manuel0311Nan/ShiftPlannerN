@@ -6,9 +6,12 @@ import type {
 import type {
   EmpleadoParaOptimizacion,
   GenerateScheduleRepository,
+  TurnoExistente,
+  TurnoNuevo,
 } from "@/domains/scheduling/application/ports/generate-schedule-repository.port";
 import type { DiaSemana } from "@/shared/kernel/dia-semana";
 import type { TipoTurno } from "@/shared/kernel/tipo-turno";
+import { claveDeFecha, type FechaCivil } from "@/shared/kernel/zona-horaria";
 
 export class PrismaGenerateScheduleRepository
   extends TenantRepository
@@ -16,10 +19,10 @@ export class PrismaGenerateScheduleRepository
 {
   async buscarLocal(
     localId: string,
-  ): Promise<{ id: string; managerId: string } | null> {
+  ): Promise<{ id: string; managerId: string; zonaHoraria: string } | null> {
     return this.db.local.findUnique({
       where: { id: localId },
-      select: { id: true, managerId: true },
+      select: { id: true, managerId: true, zonaHoraria: true },
     });
   }
 
@@ -54,8 +57,9 @@ export class PrismaGenerateScheduleRepository
 
   async empleadosParaOptimizacion(
     localId: string,
-    semanaInicio: Date,
+    semana: FechaCivil,
   ): Promise<EmpleadoParaOptimizacion[]> {
+    const semanaInicio = claveDeFecha(semana);
     const empleados = await this.db.usuario.findMany({
       where: { localId, rol: "EMPLOYEE" },
       include: {
@@ -90,39 +94,51 @@ export class PrismaGenerateScheduleRepository
     });
   }
 
-  async borrarTurnosGenerados(localId: string, semanaInicio: Date): Promise<void> {
-    const fin = new Date(semanaInicio);
-    fin.setDate(fin.getDate() + 7);
+  async turnosManualesDeSemana(
+    localId: string,
+    rango: { inicio: Date; fin: Date },
+  ): Promise<TurnoExistente[]> {
+    return this.db.turno.findMany({
+      where: {
+        usuario: { localId },
+        inicio: { gte: rango.inicio, lt: rango.fin },
+        NOT: { metadata: { path: ["generado"], equals: true } },
+      },
+      select: { usuarioId: true, inicio: true, fin: true },
+    });
+  }
 
+  async reemplazarTurnosGenerados(
+    localId: string,
+    rango: { inicio: Date; fin: Date },
+    turnos: TurnoNuevo[],
+  ): Promise<void> {
     const empleados = await this.db.usuario.findMany({
       where: { localId },
       select: { id: true },
     });
 
-    // Solo se borran los turnos generados automáticamente (metadata.generado);
-    // los creados/editados a mano (metadata.origen === "manual") se preservan
-    // al regenerar la semana.
-    await this.db.turno.deleteMany({
-      where: {
-        usuarioId: { in: empleados.map((empleado) => empleado.id) },
-        inicio: { gte: semanaInicio, lt: fin },
-        metadata: { path: ["generado"], equals: true },
-      },
-    });
-  }
-
-  async crearTurnos(
-    turnos: { usuarioId: string; inicio: Date; fin: Date }[],
-  ): Promise<void> {
-    if (turnos.length === 0) return;
-    await this.db.turno.createMany({
-      data: turnos.map((turno) => ({
-        usuarioId: turno.usuarioId,
-        inicio: turno.inicio,
-        fin: turno.fin,
-        metadata: { generado: true },
-        empresaId: this.empresaId,
-      })),
-    });
+    // Borrado y alta en la misma transacción: si falla el alta, la semana no
+    // se queda vacía (LT-12). Solo se borran los turnos generados
+    // (metadata.generado); los manuales (metadata.origen === "manual") se
+    // conservan al regenerar.
+    await this.db.$transaction([
+      this.db.turno.deleteMany({
+        where: {
+          usuarioId: { in: empleados.map((empleado) => empleado.id) },
+          inicio: { gte: rango.inicio, lt: rango.fin },
+          metadata: { path: ["generado"], equals: true },
+        },
+      }),
+      this.db.turno.createMany({
+        data: turnos.map((turno) => ({
+          usuarioId: turno.usuarioId,
+          inicio: turno.inicio,
+          fin: turno.fin,
+          metadata: { generado: true },
+          empresaId: this.empresaId,
+        })),
+      }),
+    ]);
   }
 }

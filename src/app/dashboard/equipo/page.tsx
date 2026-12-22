@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +17,10 @@ export default async function EquipoPage({
   searchParams: Promise<{ rol?: string; managerId?: string }>;
 }) {
   const session = await auth();
+  // Un empleado no gestiona cuentas: ni organigrama ni formulario de alta (LT-11).
+  if (session!.user.rol === "EMPLOYEE") {
+    redirect("/dashboard");
+  }
   const empresaId = session!.user.empresaId;
   const viewerId = session!.user.id;
   const viewerRol = session!.user.rol === "ADMIN" ? "ADMIN" : "MANAGER";

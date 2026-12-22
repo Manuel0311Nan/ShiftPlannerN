@@ -8,7 +8,11 @@ import {
   puedeGestionarLocal,
   type TurnoCommandContext,
 } from "@/domains/scheduling/application/turno-authz";
-import type { LocalRepository } from "@/domains/shifts/application/ports/local-repository.port";
+import type {
+  LocalRepository,
+  TurnoDeLocal,
+} from "@/domains/shifts/application/ports/local-repository.port";
+import { conservarHoraDeReloj, esZonaHoraria } from "@/shared/kernel/zona-horaria";
 
 const bloquePlantillaSchema = z.object({
   diaSemana: z.string(),
@@ -21,15 +25,22 @@ const bloquePlantillaSchema = z.object({
 export const updateLocalInputSchema = z.object({
   localId: z.string().min(1),
   nombre: z.string().min(2),
+  /** Ausente = no cambia. Solo un ADMIN puede cambiarla. */
+  zonaHoraria: z.string().optional(),
   plantilla: z.array(bloquePlantillaSchema),
 });
 
 export type UpdateLocalInput = z.infer<typeof updateLocalInputSchema>;
 
 /**
- * Edita el nombre y el horario semanal (plantilla) de un local ya creado.
- * Autorización idéntica a la de turnos: ADMIN cualquier local de su empresa,
- * MANAGER solo el que gestiona. Reemplazo total de los bloques de plantilla.
+ * Edita el nombre, la zona horaria y el horario semanal (plantilla) de un local
+ * ya creado. Autorización idéntica a la de turnos: ADMIN cualquier local de su
+ * empresa, MANAGER solo el que gestiona; la zona solo la cambia un ADMIN.
+ * Reemplazo total de los bloques de plantilla.
+ *
+ * Al cambiar la zona, los turnos existentes conservan su hora de reloj (el de
+ * las 08:00 sigue siendo de las 08:00 en la zona nueva): el caso típico es
+ * corregir una zona mal elegida (decisión: opción B, ver CLAUDE.md).
  */
 export class UpdateLocalCommand {
   constructor(private readonly repo: LocalRepository) {}
@@ -37,7 +48,7 @@ export class UpdateLocalCommand {
   async execute(
     input: UpdateLocalInput,
     context: TurnoCommandContext,
-  ): Promise<Result<{ localId: string }>> {
+  ): Promise<Result<{ localId: string; turnosReajustados: number }>> {
     const local = await this.repo.obtenerConManager(input.localId);
     if (!local) {
       return fail(
@@ -72,6 +83,20 @@ export class UpdateLocalCommand {
         ),
       );
     }
+    const zonaNueva = input.zonaHoraria ?? local.zonaHoraria;
+    const cambiaZona = zonaNueva !== local.zonaHoraria;
+    if (cambiaZona && !esZonaHoraria(zonaNueva)) {
+      return fail(new DomainError("Zona horaria no válida", "LOCAL_ZONA_INVALIDA"));
+    }
+    if (cambiaZona && context.rol !== "ADMIN") {
+      return fail(
+        new DomainError(
+          "Solo un administrador puede cambiar la zona horaria del local",
+          "LOCAL_ZONA_NO_AUTORIZADO",
+        ),
+      );
+    }
+
     const bloques: BloquePlantilla[] = [];
     for (const bloque of input.plantilla) {
       const result = crearBloquePlantilla(bloque);
@@ -79,12 +104,24 @@ export class UpdateLocalCommand {
       bloques.push(result.value);
     }
 
+    let turnosReajustados: TurnoDeLocal[] = [];
+    if (cambiaZona) {
+      const turnos = await this.repo.turnosDelLocal(local.id);
+      turnosReajustados = turnos.map((turno) => ({
+        id: turno.id,
+        inicio: conservarHoraDeReloj(turno.inicio, local.zonaHoraria, zonaNueva),
+        fin: conservarHoraDeReloj(turno.fin, local.zonaHoraria, zonaNueva),
+      }));
+    }
+
     await this.repo.actualizarPlantilla({
       localId: local.id,
       nombre,
+      zonaHoraria: zonaNueva,
       plantilla: bloques,
+      turnosReajustados,
     });
 
-    return ok({ localId: local.id });
+    return ok({ localId: local.id, turnosReajustados: turnosReajustados.length });
   }
 }

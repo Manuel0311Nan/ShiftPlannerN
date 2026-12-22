@@ -1,4 +1,10 @@
-import { inicioSemana } from "@/domains/scheduling/domain/semana";
+import {
+  hoyEn,
+  instanteEn,
+  lunesDe,
+  sumarDias,
+  type FechaCivil,
+} from "@/shared/kernel/zona-horaria";
 import {
   bloquesDeHoy,
   horasPorDia,
@@ -21,7 +27,9 @@ export type MetricasResumen = {
 
 export type DashboardOverview = {
   /** Lunes de la semana agregada, para etiquetar el periodo en la UI. */
-  semanaInicio: Date;
+  semana: FechaCivil;
+  /** Zona en la que se calculan "hoy" y "esta semana". */
+  zona: string;
   barrasSemana: BarraDia[];
   bloquesHoy: BloqueHoy[];
   metricas: MetricasResumen;
@@ -40,22 +48,33 @@ export class GetDashboardOverviewQuery {
     alcance: AlcanceResumen,
     ahora: Date = new Date(),
   ): Promise<DashboardOverview> {
-    const semanaInicio = inicioSemana(ahora);
-    const semanaFin = new Date(semanaInicio);
-    semanaFin.setDate(semanaFin.getDate() + 7);
+    // "Hoy" y "esta semana" se miden en la zona de referencia del usuario; cada
+    // turno llega ya en la hora de su propio local. Se pide un día de margen a
+    // cada lado (locales en otras zonas) y se filtra por fecha de calendario.
+    const zona = await this.repo.zonaDeReferencia(alcance);
+    const hoy = hoyEn(zona, ahora);
+    const semana = lunesDe(hoy);
+    const domingo = sumarDias(semana, 6);
 
-    const [turnos, plantilla, personalTotal, solicitudesPendientes] =
+    const [turnosRango, plantilla, personalTotal, solicitudesPendientes] =
       await Promise.all([
-        this.repo.turnosEnRango(alcance, semanaInicio, semanaFin),
+        this.repo.turnosEnRango(
+          alcance,
+          instanteEn(sumarDias(semana, -1), "00:00", zona),
+          instanteEn(sumarDias(semana, 8), "00:00", zona),
+        ),
         this.repo.plantilla(alcance),
         this.repo.contarPersonal(alcance),
         this.repo.contarSolicitudesPendientes(alcance),
       ]);
 
+    const turnos = turnosRango.filter((t) => t.fecha >= semana && t.fecha <= domingo);
+
     return {
-      semanaInicio,
-      barrasSemana: horasPorDia(turnos, ahora),
-      bloquesHoy: bloquesDeHoy(turnos, plantilla, ahora),
+      semana,
+      zona,
+      barrasSemana: horasPorDia(turnos, hoy),
+      bloquesHoy: bloquesDeHoy(turnos, plantilla, hoy),
       metricas: {
         personalTotal,
         turnosAbiertos: turnosAbiertos(turnos, plantilla),

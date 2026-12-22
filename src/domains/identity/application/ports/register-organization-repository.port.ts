@@ -9,6 +9,7 @@ export interface RegisterOrganizationRepository {
     adminNombre: string;
     adminPasswordHash: string;
     localNombre: string | null;
+    localZonaHoraria: string;
     plantilla: BloquePlantilla[];
   }): Promise<{ empresaId: string; usuarioId: string }>;
 }

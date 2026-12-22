@@ -1,12 +1,19 @@
 import { DIAS_SEMANA_OPCIONES } from "@/shared/kernel/dias-semana-labels";
 
-/** Turno serializado que la página pasa al board (fechas como ISO string). */
+/**
+ * Turno serializado que la página pasa al board. `inicioLocal`/`finLocal` son
+ * horas de reloj DEL LOCAL ("YYYY-MM-DDTHH:MM", sin zona), ya traducidas en el
+ * servidor. El navegador las parsea como hora propia y las vuelve a enviar en
+ * el mismo formato, así el tablero no depende de la zona de quien lo mira.
+ * (Única pega: una hora que no exista en la zona del navegador por un cambio
+ * de hora —p. ej. 02:30 del último domingo de marzo en España— se desplazaría.)
+ */
 export type TurnoVista = {
   id: string;
   usuarioId: string;
   usuarioNombre: string;
-  inicioIso: string;
-  finIso: string;
+  inicioLocal: string;
+  finLocal: string;
   origen: "manual" | "generado";
 };
 
@@ -38,8 +45,8 @@ export function horaDe(iso: string): string {
   return `${p(f.getHours())}:${p(f.getMinutes())}`;
 }
 
-export function duracionMinutos(inicioIso: string, finIso: string): number {
-  return (new Date(finIso).getTime() - new Date(inicioIso).getTime()) / 60000;
+export function duracionMinutos(inicioLocal: string, finLocal: string): number {
+  return (new Date(finLocal).getTime() - new Date(inicioLocal).getTime()) / 60000;
 }
 
 /**
@@ -50,16 +57,16 @@ export function moverADia(
   turno: TurnoVista,
   semanaInicio: Date,
   indiceDestino: number,
-): { inicioIso: string; finIso: string } {
-  const inicioActual = new Date(turno.inicioIso);
-  const duracion = duracionMinutos(turno.inicioIso, turno.finIso);
+): { inicioLocal: string; finLocal: string } {
+  const inicioActual = new Date(turno.inicioLocal);
+  const duracion = duracionMinutos(turno.inicioLocal, turno.finLocal);
 
   const nuevoInicio = new Date(semanaInicio);
   nuevoInicio.setDate(nuevoInicio.getDate() + indiceDestino);
   nuevoInicio.setHours(inicioActual.getHours(), inicioActual.getMinutes(), 0, 0);
 
   const nuevoFin = new Date(nuevoInicio.getTime() + duracion * 60000);
-  return { inicioIso: nuevoInicio.toISOString(), finIso: nuevoFin.toISOString() };
+  return { inicioLocal: toLocalDateTime(nuevoInicio), finLocal: toLocalDateTime(nuevoFin) };
 }
 
 /** Combina el día de un ISO con una hora "HH:MM" → nuevo Date local. */
@@ -74,8 +81,8 @@ export function conHora(baseIso: string, hhmm: string): Date {
 export type Franja = "morning" | "afternoon" | "night";
 
 /** Franja horaria de un turno según su hora de inicio. */
-export function franjaDe(inicioIso: string): Franja {
-  const hora = new Date(inicioIso).getHours();
+export function franjaDe(inicioLocal: string): Franja {
+  const hora = new Date(inicioLocal).getHours();
   if (hora < 12) return "morning";
   if (hora < 19) return "afternoon";
   return "night";

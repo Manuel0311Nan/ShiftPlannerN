@@ -1,3 +1,4 @@
+import { ZONA_POR_DEFECTO, esZonaHoraria } from "@/shared/kernel/zona-horaria";
 import { z } from "zod";
 import { AltaUsuario } from "@/domains/identity/domain/alta-usuario.entity";
 import type { Rol } from "@/domains/identity/domain/usuario.entity";
@@ -31,6 +32,8 @@ export const createUserInputSchema = z.object({
   rol: z.enum(["MANAGER", "EMPLOYEE"]),
   managerId: z.string().optional(),
   localNombre: z.string().optional(),
+  /** Zona del local nuevo de un MANAGER. Por defecto, Madrid. */
+  localZonaHoraria: z.string().optional(),
   plantilla: z.array(bloquePlantillaSchema).optional(),
   localId: z.string().optional(),
   disponibilidad: z.array(bloqueDisponibilidadSchema).optional(),
@@ -74,6 +77,11 @@ export class CreateUserCommand {
     });
     if (!altaResult.success) return altaResult;
     const alta = altaResult.value;
+
+    const localZonaHoraria = input.localZonaHoraria ?? ZONA_POR_DEFECTO;
+    if (alta.rol === "MANAGER" && !esZonaHoraria(localZonaHoraria)) {
+      return fail(new DomainError("Zona horaria no válida", "ALTA_ZONA_INVALIDA"));
+    }
 
     if (await this.repo.emailEnUso(alta.email)) {
       return fail(
@@ -127,6 +135,7 @@ export class CreateUserCommand {
       rol: alta.rol,
       managerId: alta.managerId,
       localNombre: alta.localNombre,
+      localZonaHoraria,
       plantilla: alta.plantilla,
       localId: resolvedLocalId,
       disponibilidad: alta.disponibilidad,

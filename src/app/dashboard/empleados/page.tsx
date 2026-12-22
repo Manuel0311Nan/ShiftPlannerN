@@ -1,8 +1,10 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock, UserPlus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { fechaCivilDe, horaCivilDe, zonaOPorDefecto } from "@/shared/kernel/zona-horaria";
 import { Avatar } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
@@ -14,19 +16,19 @@ function horasBloque(horaInicio: string, horaFin: string): number {
   return (hf * 60 + mf - (hi * 60 + mi)) / 60;
 }
 
-function fmtHora(fecha: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(fecha.getHours())}:${p(fecha.getMinutes())}`;
-}
-
-function fmtFecha(fecha: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(fecha.getDate())}/${p(fecha.getMonth() + 1)}`;
+/** "DD/MM" del turno en la hora de su local. */
+function fmtFecha(fecha: Date, zona: string): string {
+  const [, mes, dia] = fechaCivilDe(fecha, zona).split("-");
+  return `${dia}/${mes}`;
 }
 
 export default async function EmpleadosPage() {
   const session = await auth();
   const { empresaId, rol, id: viewerId } = session!.user;
+  // Sección de gestión: un empleado vuelve al panel (como en Managers y Equipo).
+  if (rol === "EMPLOYEE") {
+    redirect("/dashboard");
+  }
   const esAdmin = rol === "ADMIN";
 
   const where: Prisma.UsuarioWhereInput = {
@@ -42,7 +44,7 @@ export default async function EmpleadosPage() {
       nombre: true,
       email: true,
       manager: { select: { nombre: true } },
-      local: { select: { nombre: true } },
+      local: { select: { nombre: true, zonaHoraria: true } },
       disponibilidad: { select: { horaInicio: true, horaFin: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -71,6 +73,7 @@ export default async function EmpleadosPage() {
       0,
     ),
     proximo: proximoPorUsuario.get(empleado.id) ?? null,
+    zona: zonaOPorDefecto(empleado.local?.zonaHoraria),
   }));
 
   return (
@@ -178,11 +181,11 @@ export default async function EmpleadosPage() {
                     {empleado.proximo ? (
                       <div className="flex flex-col">
                         <span className="text-body-sm font-medium text-ink">
-                          {fmtFecha(empleado.proximo.inicio)}
+                          {fmtFecha(empleado.proximo.inicio, empleado.zona)}
                         </span>
                         <span className="text-xs tabular-nums text-ink-muted">
-                          {fmtHora(empleado.proximo.inicio)} –{" "}
-                          {fmtHora(empleado.proximo.fin)}
+                          {horaCivilDe(empleado.proximo.inicio, empleado.zona)} –{" "}
+                          {horaCivilDe(empleado.proximo.fin, empleado.zona)}
                         </span>
                       </div>
                     ) : (

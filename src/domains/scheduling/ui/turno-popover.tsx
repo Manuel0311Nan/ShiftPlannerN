@@ -34,8 +34,8 @@ export function TurnoPopover({
   onReasignar: (usuarioId: string) => void;
   onBorrar: () => void;
 }) {
-  const [horaInicio, setHoraInicio] = useState(horaDe(turno.inicioIso));
-  const [horaFin, setHoraFin] = useState(horaDe(turno.finIso));
+  const [horaInicio, setHoraInicio] = useState(horaDe(turno.inicioLocal));
+  const [horaFin, setHoraFin] = useState(horaDe(turno.finLocal));
 
   return (
     <Popover>

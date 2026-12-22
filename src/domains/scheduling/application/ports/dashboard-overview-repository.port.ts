@@ -15,7 +15,12 @@ export type AlcanceResumen = {
 };
 
 export interface DashboardOverviewRepository {
-  /** Turnos del alcance con `inicio` en [desde, hasta). */
+  /**
+   * Zona en la que el usuario ve "hoy": la de su local (EMPLOYEE), la de su
+   * primer local (MANAGER) o la de por defecto (ADMIN).
+   */
+  zonaDeReferencia(alcance: AlcanceResumen): Promise<string>;
+  /** Turnos del alcance con `inicio` en [desde, hasta), en la hora de su local. */
   turnosEnRango(
     alcance: AlcanceResumen,
     desde: Date,

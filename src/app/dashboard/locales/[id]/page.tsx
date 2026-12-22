@@ -27,6 +27,7 @@ export default async function LocalDetailPage({
       id: true,
       nombre: true,
       managerId: true,
+      zonaHoraria: true,
       plantilla: {
         select: {
           diaSemana: true,
@@ -44,6 +45,10 @@ export default async function LocalDetailPage({
   if (rol === "MANAGER" && local.managerId !== viewerId) {
     notFound();
   }
+
+  const turnosDelLocal = await prisma.turno.count({
+    where: { empresaId, usuario: { localId: local.id } },
+  });
 
   const ordenDia = new Map(DIAS_SEMANA.map((dia, i) => [dia, i]));
   const plantillaIniciales = [...local.plantilla]
@@ -84,6 +89,9 @@ export default async function LocalDetailPage({
         <EditLocalForm
           localId={local.id}
           nombre={local.nombre}
+          zonaHoraria={local.zonaHoraria}
+          puedeCambiarZona={rol === "ADMIN"}
+          turnosDelLocal={turnosDelLocal}
           plantillaIniciales={plantillaIniciales}
         />
       </Card>

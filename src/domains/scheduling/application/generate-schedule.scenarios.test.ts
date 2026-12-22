@@ -11,13 +11,13 @@ import type {
   BloqueRequerido,
   Empleado,
 } from "@/domains/scheduling/domain/generar-asignaciones";
-import { YalpsScheduleSolver } from "@/domains/scheduling/infrastructure/yalps-solver";
+import { HighsScheduleSolver } from "@/domains/scheduling/infrastructure/highs-solver";
 import type { ScheduleSolver } from "@/domains/scheduling/application/ports/schedule-solver.port";
 
 /** Solver que siempre agota el tiempo, para forzar el heurístico de respaldo. */
 class TimeoutSolver implements ScheduleSolver {
-  resolver() {
-    return { status: "timedout" as const, variables: new Map<string, number>() };
+  async resolver() {
+    return { status: "timedout" as const, variables: new Map<string, number>(), tieneSolucion: false };
   }
 }
 
@@ -59,6 +59,7 @@ function plantillaDosBloques(personas = 1): BloqueRequerido[] {
 
 class FakeRepo implements GenerateScheduleRepository {
   turnosCreados: { usuarioId: string; inicio: Date; fin: Date }[] = [];
+  manuales: { usuarioId: string; inicio: Date; fin: Date }[] = [];
 
   constructor(
     private readonly bloques: BloqueRequerido[],
@@ -66,7 +67,7 @@ class FakeRepo implements GenerateScheduleRepository {
   ) {}
 
   async buscarLocal() {
-    return { id: "local-1", managerId: "mgr-1" };
+    return { id: "local-1", managerId: "mgr-1", zonaHoraria: "Europe/Madrid" };
   }
   async bloquesDeLocal() {
     return this.bloques;
@@ -77,8 +78,14 @@ class FakeRepo implements GenerateScheduleRepository {
   async empleadosParaOptimizacion() {
     return this.empleados;
   }
-  async borrarTurnosGenerados() {}
-  async crearTurnos(turnos: { usuarioId: string; inicio: Date; fin: Date }[]) {
+  async turnosManualesDeSemana() {
+    return this.manuales;
+  }
+  async reemplazarTurnosGenerados(
+    _localId: string,
+    _rango: { inicio: Date; fin: Date },
+    turnos: { usuarioId: string; inicio: Date; fin: Date }[],
+  ) {
     this.turnosCreados = turnos;
   }
 }
@@ -87,7 +94,7 @@ const ADMIN: GenerateScheduleContext = {
   invitadoPorId: "admin",
   invitadoPorRol: "ADMIN",
 };
-const SEMANA = new Date(2026, 0, 5);
+const SEMANA = "2026-01-05";
 
 async function generar(
   bloques: BloqueRequerido[],
@@ -97,7 +104,7 @@ async function generar(
   const repo = new FakeRepo(bloques, empleados);
   const result = await new GenerateScheduleCommand(
     repo,
-    new YalpsScheduleSolver(),
+    new HighsScheduleSolver(),
   ).execute(
     { localId: "local-1", semanaInicio: SEMANA, permitirHorasExtra },
     ADMIN,
@@ -173,9 +180,11 @@ describe("Generación de horarios — escenarios realistas", () => {
 
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.value.parcial).toBe(false);
-      // Quedan franjas sin cubrir porque el contrato la topa en 20h.
+      expect(result.value.condicionesIncumplidas).toEqual([]);
+      // Quedan franjas sin cubrir porque el contrato la topa en 20h: el
+      // horario no está completo, pero ninguna regla se ha roto.
       expect(result.value.huecos.length).toBeGreaterThan(0);
+      expect(horasDe(repo, "ana")).toBe(20);
     }
     expect(horasDe(repo, "ana")).toBe(20);
   });
@@ -203,9 +212,10 @@ describe("Generación de horarios — escenarios realistas", () => {
     }
   });
 
-  it("DeficitHoras_DemandaInsuficienteParaElContrato_ReportaHorasQueFaltan", async () => {
+  it("DeficitHoras_DemandaInsuficienteParaElContrato_CompletoPeroReportaHorasQueFaltan", async () => {
     // Contrato de 20h pero el local solo ofrece una franja de 5h a la semana:
-    // imposible llegar al contrato, se reportan las 15h que faltan.
+    // imposible llegar al contrato. La plantilla SÍ queda cubierta, así que el
+    // horario es completo (LT-08); las 15h que faltan se informan aparte.
     const plantillaMinima: BloqueRequerido[] = [
       {
         id: "LUNES_manana",
@@ -229,7 +239,8 @@ describe("Generación de horarios — escenarios realistas", () => {
 
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.value.parcial).toBe(true);
+      expect(result.value.completo).toBe(true);
+      expect(result.value.parcial).toBe(false);
       expect(result.value.horasIncumplidas).toEqual([
         { usuarioNombre: "Ana", faltan: 15 },
       ]);
@@ -333,7 +344,7 @@ describe("Generación de horarios — escenarios realistas", () => {
 
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.value.parcial).toBe(false);
+      expect(result.value.condicionesIncumplidas).toEqual([]);
       expect(result.value.condicionesIncumplidas).toEqual([]);
     }
   });
@@ -514,5 +525,72 @@ describe("Generación de horarios — escenarios realistas", () => {
     expect(repo.turnosCreados).toHaveLength(3);
     // Tres personas distintas: el refuerzo solapa con la mañana y con la tarde.
     expect(new Set(repo.turnosCreados.map((t) => t.usuarioId)).size).toBe(3);
+  });
+
+  it("Heuristico_CondicionQueNoCumple_LaReportaIgualmente", async () => {
+    // LT-04: aunque el horario salga del heurístico (que no fuerza mínimos),
+    // las condiciones incumplidas se miden sobre el resultado y se reportan.
+    const beto: EmpleadoParaOptimizacion = {
+      id: "beto",
+      nombre: "Beto",
+      disponibilidad: DIAS.map((dia) => ({ diaSemana: dia, horaInicio: "08:00", horaFin: "15:00" })),
+      condiciones: [{ tipo: "CIERRE", minimo: 2 }],
+      horasContrato: 25,
+      diasLibres: 0,
+    };
+    const repo = new FakeRepo(plantillaDosBloques(), [beto]);
+    const result = await new GenerateScheduleCommand(repo, new TimeoutSolver()).execute(
+      { localId: "local-1", semanaInicio: SEMANA, permitirHorasExtra: false },
+      ADMIN,
+    );
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.value.aproximado).toBe(true);
+      expect(result.value.parcial).toBe(true);
+      expect(result.value.condicionesIncumplidas).toEqual([
+        { usuarioNombre: "Beto", tipo: "CIERRE", faltan: 2 },
+      ]);
+    }
+  });
+
+  it("TurnosManuales_SeDescuentanDeHorasPlazasYFranjas", async () => {
+    // LT-05: Gabi ya tiene a mano el lunes por la mañana (09-14, 5h) y Kevin la
+    // tarde del martes. Al regenerar, el motor no repite esas plazas, no da a
+    // Gabi nada que choque con su manual y no la pasa de su contrato (15h).
+    const gabi: EmpleadoParaOptimizacion = {
+      id: "gabi",
+      nombre: "Gabi",
+      disponibilidad: todoElDia(DIAS),
+      condiciones: [],
+      horasContrato: 15,
+      diasLibres: 0,
+    };
+    const kevin: EmpleadoParaOptimizacion = { ...gabi, id: "kevin", nombre: "Kevin", horasContrato: 40 };
+    const repo = new FakeRepo(plantillaDosBloques(), [gabi, kevin]);
+    // Lunes 5 y martes 6 de enero de 2026, hora de Madrid (UTC+1).
+    repo.manuales = [
+      { usuarioId: "gabi", inicio: new Date("2026-01-05T08:00:00Z"), fin: new Date("2026-01-05T13:00:00Z") },
+      { usuarioId: "kevin", inicio: new Date("2026-01-06T15:00:00Z"), fin: new Date("2026-01-06T20:00:00Z") },
+    ];
+
+    const result = await new GenerateScheduleCommand(repo, new HighsScheduleSolver()).execute(
+      { localId: "local-1", semanaInicio: SEMANA, permitirHorasExtra: false },
+      ADMIN,
+    );
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.value.turnosManuales).toBe(2);
+    // 10 plazas − 2 cubiertas a mano = 8 generadas, todo cubierto.
+    expect(result.value.turnosCreados).toBe(8);
+    expect(result.value.completo).toBe(true);
+
+    // Gabi: 5h manuales + generadas ≤ 15h.
+    expect(horasDe(repo, "gabi") + 5).toBeLessThanOrEqual(15);
+    // Nadie más cubre lunes mañana ni martes tarde.
+    const lunesManana = repo.turnosCreados.filter((t) => t.inicio.toISOString() === "2026-01-05T08:00:00.000Z");
+    const martesTarde = repo.turnosCreados.filter((t) => t.inicio.toISOString() === "2026-01-06T15:00:00.000Z");
+    expect(lunesManana).toHaveLength(0);
+    expect(martesTarde).toHaveLength(0);
   });
 });
