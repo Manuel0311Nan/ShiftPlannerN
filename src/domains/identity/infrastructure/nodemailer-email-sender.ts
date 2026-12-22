@@ -35,9 +35,15 @@ export class NodemailerEmailSender implements EmailSender {
   }
 
   // La dirección debe ser la cuenta autenticada; el nombre visible es la
-  // empresa. Se escapan comillas del nombre para no romper la cabecera.
-  private remitente(empresaNombre: string): string {
-    return `"${empresaNombre.replace(/"/g, "'")}" <${env.GMAIL_USER}>`;
+  // empresa. Se pasa como objeto para que nodemailer escape/codifique el
+  // nombre: montar `"nombre" <email>` a mano rompe con caracteres como `\`, y
+  // desde nodemailer 11 un remitente mal formado hace fallar el envío
+  // (EENVELOPE) en vez de repararse. Los saltos de línea se aplanan.
+  private remitente(empresaNombre: string): { name: string; address: string } {
+    return {
+      name: empresaNombre.replace(/\s+/g, " ").trim(),
+      address: env.GMAIL_USER ?? "",
+    };
   }
 
   async enviarCredenciales(input: {
