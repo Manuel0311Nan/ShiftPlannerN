@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { generateScheduleAction } from "@/app/actions/generate-schedule.action";
 import { TIPO_TURNO_LABEL } from "@/shared/kernel/tipo-turno";
+import { DIAS_SEMANA_OPCIONES } from "@/shared/kernel/dias-semana-labels";
 import { nombreZona } from "@/shared/kernel/zona-horaria";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -17,6 +18,26 @@ import {
 } from "@/shared/ui/select";
 
 type Local = { id: string; nombre: string; zonaHoraria?: string };
+
+function resumenTurnos(n: number): string {
+  return `${n} turno${n === 1 ? "" : "s"} generado${n === 1 ? "" : "s"}.`;
+}
+
+function frasesManuales(n: number): string {
+  return n === 1
+    ? "Se ha respetado 1 turno puesto a mano."
+    : `Se han respetado ${n} turnos puestos a mano.`;
+}
+
+/** "10,5h", "3h". Las horas llegan ya redondeadas a la media hora. */
+function formatoHoras(horas: number): string {
+  return `${horas.toLocaleString("es-ES", { maximumFractionDigits: 1 })}h`;
+}
+
+/** "LUNES" → "Lunes", "MIERCOLES" → "Miércoles". */
+function etiquetaDia(dia: string): string {
+  return DIAS_SEMANA_OPCIONES.find((d) => d.value === dia)?.label ?? dia;
+}
 
 /** "Tienda Lima · Perú (Lima)": la zona ayuda a distinguir locales de varios países. */
 function etiquetaLocal(local: Local): string {
@@ -110,33 +131,49 @@ export function GenerateForm({
         <div className="rounded-md border border-accent-orange/40 bg-accent-orange-soft p-3 text-sm text-accent-orange-deep">
           <p className="font-medium">Horario generado en modo rápido</p>
           <p className="mt-1 text-ink-secondary">
-            El optimizador exacto tardaba demasiado (modelo muy grande o muy
-            restringido), así que se usó un método rápido que respeta
-            disponibilidad, horas y días de libranza, pero puede no repartir de
-            forma óptima ni cumplir todos los mínimos por tipo. Revisa el horario
-            y ajústalo a mano si hace falta.
+            El optimizador no pudo calcular el horario esta vez, así que se usó
+            un método rápido que respeta disponibilidad, horas y días de
+            libranza, pero puede repartir peor los turnos. Revisa el horario y
+            ajústalo a mano si hace falta.
           </p>
         </div>
       )}
 
-      {state.parcial && (
+      {state.generado !== undefined && state.completo && (
+        <p className="text-sm text-accent-green">
+          {resumenTurnos(state.turnosCreados ?? 0)} Todas las plazas del local
+          quedan cubiertas.
+          {state.turnosManuales ? ` ${frasesManuales(state.turnosManuales)}` : ""}
+        </p>
+      )}
+
+      {state.generado !== undefined && !state.completo && (
         <div className="rounded-md border border-accent-orange/40 bg-accent-orange-soft p-3 text-sm">
           <p className="font-medium text-accent-orange-deep">
-            Horario generado parcialmente
-            {typeof state.turnosCreados === "number" && (
-              <>
-                : se colocaron {state.turnosCreados} turno
-                {state.turnosCreados === 1 ? "" : "s"}
-              </>
-            )}
-            .
+            {resumenTurnos(state.turnosCreados ?? 0)} El horario no está completo.
           </p>
+          {state.turnosManuales ? (
+            <p className="mt-1 text-ink-secondary">{frasesManuales(state.turnosManuales)}</p>
+          ) : null}
+
+          {state.huecos && state.huecos.length > 0 && (
+            <p className="mt-2 text-ink-secondary">
+              Faltó cobertura en:{" "}
+              {state.huecos
+                .map(
+                  (hueco) =>
+                    `${etiquetaDia(hueco.dia)} ${hueco.nombre} ${hueco.horaInicio}–${hueco.horaFin} (faltan ${hueco.faltan})`,
+                )
+                .join(", ")}
+              .
+            </p>
+          )}
 
           {state.condicionesIncumplidas && state.condicionesIncumplidas.length > 0 && (
             <>
               <p className="mt-2 text-ink-secondary">
-                Estas condiciones no se pudieron cubrir automáticamente —
-                complétalas a mano en el calendario:
+                Estas condiciones no se pudieron cumplir automáticamente.
+                Complétalas a mano en el calendario:
               </p>
               <ul className="mt-1 list-disc pl-5 text-ink-secondary">
                 {state.condicionesIncumplidas.map((condicion, i) => {
@@ -149,80 +186,39 @@ export function GenerateForm({
                   );
                 })}
               </ul>
-            </>
-          )}
-
-          {state.horasIncumplidas && state.horasIncumplidas.length > 0 && (
-            <>
-              <p className="mt-2 text-ink-secondary">
-                Estos trabajadores no llegan a sus horas de contrato (no hay
-                suficiente demanda o disponibilidad):
+              <p className="mt-2 text-xs text-ink-faint">
+                Para cumplirlas en la próxima generación: amplía la
+                disponibilidad del trabajador en los días y horas de ese tipo,
+                baja el mínimo exigido o añade bloques de ese tipo al horario
+                del local. Apertura es el primer bloque del día, cierre el
+                último y partido, dos bloques el mismo día.
               </p>
-              <ul className="mt-1 list-disc pl-5 text-ink-secondary">
-                {state.horasIncumplidas.map((h, i) => (
-                  <li key={i}>
-                    {h.usuarioNombre}: faltan {h.faltan}h
-                  </li>
-                ))}
-              </ul>
             </>
-          )}
-
-          {state.huecos && state.huecos.length > 0 && (
-            <p className="mt-2 text-ink-secondary">
-              Además faltó cobertura en:{" "}
-              {state.huecos
-                .map(
-                  (hueco) =>
-                    `${hueco.dia} ${hueco.nombre} ${hueco.horaInicio}–${hueco.horaFin} (faltan ${hueco.faltan})`,
-                )
-                .join(", ")}
-              .
-            </p>
           )}
 
           {state.huecos && state.huecos.length > 0 && !horasExtra && (
             <p className="mt-2 font-medium text-accent-orange-deep">
-              ¿Faltan horas por cubrir en el local? Marca “Permitir horas extra”
-              y vuelve a generar para repartir esas franjas entre los contratos
-              por debajo de 40h.
+              ¿Quieres cubrir esas plazas? Marca “Permitir horas extra” y vuelve
+              a generar para repartirlas entre los contratos por debajo de 40h.
             </p>
           )}
-
-          <p className="mt-2 text-xs text-ink-faint">
-            Para cubrirlas automáticamente en la próxima generación: amplía la
-            disponibilidad del trabajador en los días/horas de ese tipo, baja el
-            mínimo exigido en sus condiciones, o añade bloques de ese tipo al
-            horario del local. (Apertura = primer bloque del día; cierre =
-            último; partido = dos bloques el mismo día.)
-          </p>
         </div>
       )}
 
-      {state.generado && !state.parcial && (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-sm text-accent-green">
-            {state.turnosCreados} turno{state.turnosCreados === 1 ? "" : "s"} generado
-            {state.turnosCreados === 1 ? "" : "s"}.
-            {state.huecos && state.huecos.length > 0 && (
-              <>
-                {" "}Faltó cobertura en: {state.huecos
-                  .map(
-                    (hueco) =>
-                      `${hueco.dia} ${hueco.nombre} ${hueco.horaInicio}–${hueco.horaFin} (faltan ${hueco.faltan})`,
-                  )
-                  .join(", ")}
-                .
-              </>
-            )}
+      {state.horasIncumplidas && state.horasIncumplidas.length > 0 && (
+        <div className="rounded-md border border-hairline bg-surface p-3 text-sm">
+          <p className="font-medium text-ink">Por debajo de su contrato</p>
+          <p className="mt-1 text-ink-secondary">
+            No hay demanda o disponibilidad suficiente para que lleguen a sus
+            horas. El horario es válido; es solo un aviso.
           </p>
-          {state.huecos && state.huecos.length > 0 && !horasExtra && (
-            <p className="text-sm font-medium text-accent-orange-deep">
-              ¿Faltan horas por cubrir en el local? Marca “Permitir horas extra”
-              y vuelve a generar para repartir esas franjas entre los contratos
-              por debajo de 40h.
-            </p>
-          )}
+          <ul className="mt-1 list-disc pl-5 text-ink-secondary">
+            {state.horasIncumplidas.map((h, i) => (
+              <li key={i}>
+                {h.usuarioNombre}: faltan {formatoHoras(h.faltan)}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </form>

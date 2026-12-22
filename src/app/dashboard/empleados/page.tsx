@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock, UserPlus } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
@@ -24,6 +25,10 @@ function fmtFecha(fecha: Date, zona: string): string {
 export default async function EmpleadosPage() {
   const session = await auth();
   const { empresaId, rol, id: viewerId } = session!.user;
+  // Sección de gestión: un empleado vuelve al panel (como en Managers y Equipo).
+  if (rol === "EMPLOYEE") {
+    redirect("/dashboard");
+  }
   const esAdmin = rol === "ADMIN";
 
   const where: Prisma.UsuarioWhereInput = {

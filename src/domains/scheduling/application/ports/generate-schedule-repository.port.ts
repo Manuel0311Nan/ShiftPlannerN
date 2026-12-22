@@ -9,6 +9,9 @@ export type EmpleadoParaOptimizacion = EmpleadoOptimizacion & { nombre: string }
 
 export type TurnoNuevo = { usuarioId: string; inicio: Date; fin: Date };
 
+/** Turno que no generó el motor (creado o retocado a mano) y que se conserva. */
+export type TurnoExistente = { usuarioId: string; inicio: Date; fin: Date };
+
 export interface GenerateScheduleRepository {
   buscarLocal(
     localId: string,
@@ -24,6 +27,15 @@ export interface GenerateScheduleRepository {
     localId: string,
     semana: FechaCivil,
   ): Promise<EmpleadoParaOptimizacion[]>;
+  /**
+   * Turnos NO generados por el motor (manuales) de los empleados del local con
+   * inicio en [rango.inicio, rango.fin). Se conservan al regenerar, así que el
+   * motor debe descontarlos (LT-05).
+   */
+  turnosManualesDeSemana(
+    localId: string,
+    rango: { inicio: Date; fin: Date },
+  ): Promise<TurnoExistente[]>;
   /**
    * En una sola transacción: borra los turnos generados del local con inicio en
    * [rango.inicio, rango.fin) y crea los nuevos. Los manuales se conservan.

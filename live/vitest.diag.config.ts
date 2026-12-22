@@ -6,5 +6,5 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   root: path.join(__dirname, ".."),
   resolve: { tsconfigPaths: true },
-  test: { environment: "node", include: ["live/**/*.diag.ts"], testTimeout: 600_000 },
+  test: { environment: "node", include: [process.env.DIAG ?? "live/**/*.diag.ts"], testTimeout: 600_000 },
 });

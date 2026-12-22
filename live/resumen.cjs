@@ -8,7 +8,7 @@ for (const g of r.generaciones) {
   const titulo = g.mensaje.split("\n").find((l) => /generad|turno|error|No se pudo|permiso/i.test(l)) ?? "";
   console.log(`\n### ${g.cliente} | ${g.local} | ${g.gestor} | intento ${g.intento} | ${g.ms}ms`);
   console.log("UI:", titulo.trim());
-  const horas = g.mensaje.split("\n").filter((l) => /faltan \d+(\.\d+)?h|sin asignar/.test(l));
+  const horas = g.mensaje.split("\n").filter((l) => /faltan \d+([.,]\d+)?h|sin asignar/.test(l));
   if (horas.length) console.log("UI déficit:", horas.join("; "));
   console.log(`turnos ${v.turnos} (manuales ${v.turnosManuales}) plazas ${v.plazasCubiertas}/${v.plazasRequeridas} | faltan calc ${v.faltanCalculado} vs UI ${g.faltanReportado}`);
   console.log("emp:", v.empleados.map((e) => `${e.nombre} ${e.horas}/${e.contrato}h ${e.dias}/${e.topeDias}d`).join("; "));

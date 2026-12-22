@@ -20,6 +20,21 @@ test.describe("Permisos y aislamiento entre empresas", () => {
     await expect(page.getByRole("link", { name: "Equipo" })).toHaveCount(0);
   });
 
+  test("Equipo_EmpleadoIntentaEntrar_EsRedirigidoAlPanel", async ({ page }) => {
+    // LT-11: ni el organigrama ni el formulario de alta (con ?rol=EMPLOYEE).
+    const semilla = await seedEmpresa({
+      etiqueta: "equipo-empleado",
+      empleados: [{ nombre: "Iker Intruso" }],
+    });
+    const empleado = semilla.empleados[0];
+
+    await login(page, empleado.email, empleado.password);
+    for (const ruta of ["/dashboard/equipo?rol=EMPLOYEE", "/dashboard/empleados"]) {
+      await page.goto(ruta);
+      await page.waitForURL("**/dashboard");
+    }
+  });
+
   test("Empleado_MenuLateral_SoloVeSusSecciones", async ({ page }) => {
     const semilla = await seedEmpresa({
       etiqueta: "menu-empleado",

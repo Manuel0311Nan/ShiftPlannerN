@@ -16,7 +16,7 @@ necesario para leer el resto de specs y se señala dónde el código se desvía.
 | UI | Tailwind 4 + componentes propios en `shared/ui` (base shadcn / `@base-ui/react`), `lucide-react`, `sweetalert2` |
 | DnD | `@dnd-kit/core` |
 | Fechas | `date-fns` + `date-fns-tz` |
-| Solver ILP | `yalps` (JS puro) |
+| Solver ILP | HiGHS (`highs`, WebAssembly) |
 | Email | `nodemailer` (Gmail SMTP) y `resend` |
 | Analítica | `@vercel/analytics` |
 | Tests | Vitest 4, Playwright 1.62 |

@@ -8,7 +8,7 @@ import type {
   GenerateScheduleRepository,
 } from "@/domains/scheduling/application/ports/generate-schedule-repository.port";
 import type { BloqueRequerido, Empleado } from "@/domains/scheduling/domain/generar-asignaciones";
-import { YalpsScheduleSolver } from "@/domains/scheduling/infrastructure/yalps-solver";
+import { HighsScheduleSolver } from "@/domains/scheduling/infrastructure/highs-solver";
 
 const DIAS = ["LUNES", "MARTES", "MIERCOLES"] as const;
 
@@ -23,6 +23,7 @@ function semana(): BloqueRequerido[] {
 
 class FakeRepo implements GenerateScheduleRepository {
   borradoLlamado = false;
+  manuales: { usuarioId: string; inicio: Date; fin: Date }[] = [];
   turnosCreados: { usuarioId: string; inicio: Date; fin: Date }[] = [];
 
   constructor(
@@ -41,6 +42,9 @@ class FakeRepo implements GenerateScheduleRepository {
   }
   async empleadosParaOptimizacion() {
     return this.empleados;
+  }
+  async turnosManualesDeSemana() {
+    return this.manuales;
   }
   async reemplazarTurnosGenerados(
     _localId: string,
@@ -72,7 +76,7 @@ describe("GenerateScheduleCommand (motor ILP)", () => {
     };
     const repo = new FakeRepo(semana(), [ana]);
 
-    const result = await new GenerateScheduleCommand(repo, new YalpsScheduleSolver()).execute(input, ADMIN);
+    const result = await new GenerateScheduleCommand(repo, new HighsScheduleSolver()).execute(input, ADMIN);
 
     expect(result.success).toBe(true);
     if (result.success) {
@@ -98,7 +102,7 @@ describe("GenerateScheduleCommand (motor ILP)", () => {
     };
     const repo = new FakeRepo(semana(), [beto]);
 
-    const result = await new GenerateScheduleCommand(repo, new YalpsScheduleSolver()).execute(input, ADMIN);
+    const result = await new GenerateScheduleCommand(repo, new HighsScheduleSolver()).execute(input, ADMIN);
 
     expect(result.success).toBe(true);
     if (result.success) {
@@ -115,7 +119,7 @@ describe("GenerateScheduleCommand (motor ILP)", () => {
 
   it("execute_ManagerDeOtroLocal_NoAutorizado", async () => {
     const repo = new FakeRepo(semana(), []);
-    const result = await new GenerateScheduleCommand(repo, new YalpsScheduleSolver()).execute(input, {
+    const result = await new GenerateScheduleCommand(repo, new HighsScheduleSolver()).execute(input, {
       invitadoPorId: "otro-mgr",
       invitadoPorRol: "MANAGER",
     });

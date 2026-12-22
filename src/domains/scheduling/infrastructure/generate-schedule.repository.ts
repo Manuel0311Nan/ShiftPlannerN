@@ -6,6 +6,7 @@ import type {
 import type {
   EmpleadoParaOptimizacion,
   GenerateScheduleRepository,
+  TurnoExistente,
   TurnoNuevo,
 } from "@/domains/scheduling/application/ports/generate-schedule-repository.port";
 import type { DiaSemana } from "@/shared/kernel/dia-semana";
@@ -90,6 +91,20 @@ export class PrismaGenerateScheduleRepository
           minimo: condicion.minimo,
         })),
       };
+    });
+  }
+
+  async turnosManualesDeSemana(
+    localId: string,
+    rango: { inicio: Date; fin: Date },
+  ): Promise<TurnoExistente[]> {
+    return this.db.turno.findMany({
+      where: {
+        usuario: { localId },
+        inicio: { gte: rango.inicio, lt: rango.fin },
+        NOT: { metadata: { path: ["generado"], equals: true } },
+      },
+      select: { usuarioId: true, inicio: true, fin: true },
     });
   }
 

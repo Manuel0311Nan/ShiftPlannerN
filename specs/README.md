@@ -20,13 +20,13 @@ zona horaria por local). Sirve como fuente de verdad para:
 | 00 | [Visión de producto](00-vision-producto.md) | — | ✅ |
 | 01 | [Arquitectura y convenciones](01-arquitectura.md) | transversal | ✅ |
 | 02 | [Modelo de datos](02-modelo-datos.md) | transversal | ✅ |
-| 03 | [Roles y permisos](03-roles-permisos.md) | Identity | 🟡 |
+| 03 | [Roles y permisos](03-roles-permisos.md) | Identity | ✅ |
 | 10 | [Registro, login y sesión](10-registro-y-auth.md) | Identity / Organizations | ✅ |
 | 11 | [Gestión del equipo](11-gestion-equipo.md) | Identity | ✅ |
 | 12 | [Locales, plantilla semanal y zona horaria](12-locales-plantilla.md) | Shifts | 🟡 |
 | 13 | [Disponibilidad y condiciones del trabajador](13-trabajador-condiciones.md) | Employees | ✅ |
 | 14 | [Solicitudes de cambio de disponibilidad](14-solicitudes.md) | Employees | ✅ |
-| 20 | [Motor de generación de horarios](20-motor-horarios.md) | Scheduling | 🟡 |
+| 20 | [Motor de generación de horarios](20-motor-horarios.md) | Scheduling | ✅ |
 | 21 | [Tablero semanal y edición manual de turnos](21-tablero-turnos.md) | Scheduling | ✅ |
 | 22 | [Panel de resumen (dashboard)](22-dashboard.md) | Scheduling | ✅ |
 | 23 | [Landing pública](23-landing.md) | — | ✅ |

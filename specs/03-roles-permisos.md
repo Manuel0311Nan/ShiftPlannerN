@@ -37,9 +37,9 @@
 |---|---|---|---|
 | Resumen `/dashboard` | ✅ | ✅ | ✅ |
 | Managers `/dashboard/managers` | ✅ | redirige | redirige |
-| Trabajadores `/dashboard/empleados` | ✅ todos | ✅ los suyos | lista vacía |
+| Trabajadores `/dashboard/empleados` | ✅ todos | ✅ los suyos | redirige |
 | Horarios `/dashboard/horarios` | ✅ | ✅ | ✅ (solo lectura, sus turnos) |
-| Equipo `/dashboard/equipo` | ✅ | ✅ | ⚠️ accesible (LT-11) |
+| Equipo `/dashboard/equipo` | ✅ | ✅ | redirige |
 | Solicitudes `/dashboard/solicitudes` | ✅ bandeja | ✅ bandeja | ✅ formulario + historial |
 | Plan `/dashboard/plan` | ✅ | — | — |
 | Detalle local/empleado `[id]` | ✅ | solo los suyos (404) | 404 |
@@ -51,10 +51,9 @@
 - **CA-03** Un EMPLOYEE que entra en `/dashboard/managers` es redirigido a `/dashboard`. *(e2e)*
 - **CA-04** El menú lateral de un EMPLOYEE solo muestra Resumen, Horarios y Solicitudes. *(e2e)*
 - **CA-05** Un MANAGER no puede generar ni editar turnos de un local que no gestiona aunque llame a la Server Action directamente.
-- **CA-06** Un EMPLOYEE que abre `/dashboard/equipo` es redirigido a `/dashboard`. ❌ *pendiente (LT-11)*
+- **CA-06** Un EMPLOYEE que abre `/dashboard/equipo` (también con `?rol=EMPLOYEE`) o `/dashboard/empleados` es redirigido a `/dashboard`. *(e2e `acceso.spec.ts`, LT-11)*
 
 ## Pendiente
 
-- LT-11: `equipo/page.tsx` trata a cualquier no-ADMIN como MANAGER.
 - No hay rate limiting en login ni en generación (`CLAUDE.md` → PENDING).
 - No hay auditoría de quién cambió qué turno.

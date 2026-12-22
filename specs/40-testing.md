@@ -2,10 +2,10 @@
 
 | Nivel | Herramienta | Dónde | Qué cubre | Comando |
 |---|---|---|---|---|
-| Unit / dominio | Vitest | `src/**/*.test.ts` (~130 casos) | value objects, motor ILP/elástico/fallback, comandos con fakes, zona horaria, intervalos, resumen | `npm test` |
+| Unit / dominio | Vitest | `src/**/*.test.ts` (140 casos) | value objects, motor ILP/elástico/fallback, comandos con fakes, zona horaria, intervalos, resumen | `npm test` |
 | E2E | Playwright | `e2e/*.spec.ts` (7 specs) | landing, auth, equipo, horarios, solicitudes, acceso/aislamiento | `npm run test:e2e` |
 | Live | Playwright + seed | `live/` | 7 clientes simulados (`LIVE-*`) contra la app real; validador de invariantes; pasada local y `TZ=UTC` | `npm run test:live` |
-| Diagnóstico solver | Vitest | `live/solver.diag.ts` | tiempos y estados de yalps sin BD | `npx vitest run -c live/vitest.diag.config.ts` |
+| Diagnóstico solver | Vitest | `live/solver.diag.ts` | estado, tiempo y resultado del motor (HiGHS) por local, sin BD | `npx vitest run -c live/vitest.diag.config.ts` |
 
 ## Convenciones
 
@@ -29,4 +29,3 @@ empresas.
   typecheck + test por PR).
 - Sin tests de componentes (Testing Library no está instalada).
 - Sin e2e del tablero drag & drop ni de edición de local/zona.
-- Falta el test de LT-11 (empleado en `/dashboard/equipo`).
