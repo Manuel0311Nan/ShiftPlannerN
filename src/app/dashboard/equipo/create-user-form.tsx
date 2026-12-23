@@ -42,7 +42,10 @@ export function CreateUserForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [rol, setRol] = useState<"MANAGER" | "EMPLOYEE">(initialRol);
-  const [managerId, setManagerId] = useState(initialManagerId);
+  // Con un solo manager posible, viene ya elegido: así la disponibilidad se
+  // puede marcar sobre su local desde el principio.
+  const managerPorDefecto = initialManagerId || (managers.length === 1 ? managers[0].id : "");
+  const [managerId, setManagerId] = useState(managerPorDefecto);
   const [localId, setLocalId] = useState("");
   // Cambiar esta key remonta los campos del formulario (incluidos los editores
   // de horario/disponibilidad, que tienen estado propio) para dejarlo en blanco.
@@ -66,7 +69,7 @@ export function CreateUserForm({
       // Trabajador creado: limpiar el formulario para crear otro.
       toastExito("Trabajador creado. Le enviamos sus credenciales por email.");
       setRol(initialRol);
-      setManagerId(initialManagerId);
+      setManagerId(managerPorDefecto);
       setLocalId("");
       setFormKey((k) => k + 1);
     });
@@ -230,11 +233,13 @@ export function CreateUserForm({
           </section>
 
           <section className={seccion}>
-            {locales.length > 1 && !localSeleccionado ? (
+            {!managerSeleccionado || (locales.length > 1 && !localSeleccionado) ? (
               <>
                 <h2 className={tituloSeccion}>Disponibilidad semanal</h2>
                 <p className="text-body-sm text-ink-muted">
-                  Elige el local para marcar la disponibilidad sobre su horario.
+                  {!managerSeleccionado
+                    ? "Elige el manager para marcar la disponibilidad sobre el horario de su local."
+                    : "Elige el local para marcar la disponibilidad sobre su horario."}
                 </p>
               </>
             ) : (

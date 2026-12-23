@@ -20,7 +20,9 @@ contraseña por email.
   plantilla (ver [12](12-locales-plantilla.md)).
 - **RN-05** Alta de **EMPLOYEE**:
   - si lo crea un MANAGER → `managerId` = el propio manager;
-  - si lo crea un ADMIN → debe elegir manager (`ALTA_SIN_MANAGER`);
+  - si lo crea un ADMIN → debe elegir manager (`ALTA_SIN_MANAGER`); si solo
+    hay uno, viene preseleccionado, y hasta elegirlo la disponibilidad pide
+    que se elija (se marca sobre la plantilla del local de ese manager);
   - el manager debe tener ≥ 1 local (`ALTA_MANAGER_SIN_LOCAL`);
   - si el manager tiene 1 local se asigna solo; si tiene varios, hay que
     elegir (`ALTA_SIN_LOCAL`); el local debe ser del manager (`ALTA_LOCAL_INVALIDO`);
