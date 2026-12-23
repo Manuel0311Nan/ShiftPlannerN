@@ -30,6 +30,8 @@ contrastado con el código actual (2026-11-04).
 6. Sin **descanso mínimo entre jornadas** (12 h) ni reglas de fin de semana ([13](13-trabajador-condiciones.md)).
 7. Sin publicación del horario ni notificaciones a trabajadores ([21](21-tablero-turnos.md)).
 8. Sin páginas legales (privacidad, cookies) antes de vender ([23](23-landing.md)).
+9. El aviso de cobertura al cambiar la plantilla no mira los cambios aprobados para semanas concretas (`DisponibilidadSemana`) ([12](12-locales-plantilla.md)).
+10. El dashboard muestra un "Aviso del sistema" de mantenimiento escrito a mano en `quick-actions.tsx`: quitarlo o hacerlo real antes de lanzar.
 
 ## Decisiones de producto abiertas
 

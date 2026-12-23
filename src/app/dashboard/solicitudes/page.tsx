@@ -127,6 +127,11 @@ export default async function SolicitudesPage() {
           disponibilidad: {
             select: { diaSemana: true, horaInicio: true, horaFin: true },
           },
+          local: {
+            select: {
+              plantilla: { select: { diaSemana: true, nombre: true, horaInicio: true, horaFin: true } },
+            },
+          },
         },
       },
     },
@@ -142,6 +147,10 @@ export default async function SolicitudesPage() {
       diaSemana: b.diaSemana as DiaSemana,
       horaInicio: b.horaInicio,
       horaFin: b.horaFin,
+    })),
+    plantilla: (s.usuario.local?.plantilla ?? []).map((b) => ({
+      ...b,
+      diaSemana: b.diaSemana as DiaSemana,
     })),
   }));
 

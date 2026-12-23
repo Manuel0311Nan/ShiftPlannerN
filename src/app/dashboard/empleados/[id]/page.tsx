@@ -20,6 +20,25 @@ function horasBloque(horaInicio: string, horaFin: string): number {
   return (hf * 60 + mf - (hi * 60 + mi)) / 60;
 }
 
+// La disponibilidad se edita sobre los bloques de la plantilla del local.
+const localConPlantilla = {
+  id: true,
+  nombre: true,
+  plantilla: { select: { diaSemana: true, nombre: true, horaInicio: true, horaFin: true } },
+} as const;
+
+function conPlantilla(local: {
+  id: string;
+  nombre: string;
+  plantilla: { diaSemana: string; nombre: string; horaInicio: string; horaFin: string }[];
+}) {
+  return {
+    id: local.id,
+    nombre: local.nombre,
+    plantilla: local.plantilla.map((b) => ({ ...b, diaSemana: b.diaSemana as DiaSemana })),
+  };
+}
+
 export default async function EmpleadoDetailPage({
   params,
 }: {
@@ -65,20 +84,22 @@ export default async function EmpleadoDetailPage({
             select: {
               id: true,
               nombre: true,
-              localesComoManager: { select: { id: true, nombre: true } },
+              localesComoManager: { select: localConPlantilla },
             },
             orderBy: { nombre: "asc" },
           })
-        ).map((m) => ({ id: m.id, nombre: m.nombre, locales: m.localesComoManager }))
+        ).map((m) => ({ id: m.id, nombre: m.nombre, locales: m.localesComoManager.map(conPlantilla) }))
       : [
           {
             id: viewerId,
             nombre: session!.user.name ?? "",
-            locales: await prisma.local.findMany({
-              where: { managerId: viewerId, empresaId },
-              select: { id: true, nombre: true },
-              orderBy: { nombre: "asc" },
-            }),
+            locales: (
+              await prisma.local.findMany({
+                where: { managerId: viewerId, empresaId },
+                select: localConPlantilla,
+                orderBy: { nombre: "asc" },
+              })
+            ).map(conPlantilla),
           },
         ];
 

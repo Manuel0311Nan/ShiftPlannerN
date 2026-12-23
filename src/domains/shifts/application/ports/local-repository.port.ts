@@ -1,4 +1,5 @@
 import type { BloquePlantilla } from "@/domains/shifts/domain/bloque-plantilla";
+import type { EmpleadoDelLocal } from "@/domains/shifts/domain/avisos-cambio-plantilla";
 
 export type LocalConManager = {
   id: string;
@@ -11,6 +12,10 @@ export type TurnoDeLocal = { id: string; inicio: Date; fin: Date };
 
 export interface LocalRepository {
   obtenerConManager(id: string): Promise<LocalConManager | null>;
+  /** Plantilla actual del local (antes de guardar la nueva). */
+  plantillaDelLocal(localId: string): Promise<BloquePlantilla[]>;
+  /** Trabajadores del local con su disponibilidad base. */
+  empleadosDelLocal(localId: string): Promise<EmpleadoDelLocal[]>;
   /** Todos los turnos de los trabajadores del local (para reajustarlos al cambiar de zona). */
   turnosDelLocal(localId: string): Promise<TurnoDeLocal[]>;
   /**

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarPlus, RefreshCw } from "lucide-react";
+import { CalendarPlus, RefreshCw, Store } from "lucide-react";
 import { Card } from "@/shared/ui/card";
 
 /**
@@ -29,7 +29,14 @@ function AccionPendiente({
   );
 }
 
-export function QuickActions({ solicitudesPendientes }: { solicitudesPendientes: number }) {
+export function QuickActions({
+  solicitudesPendientes,
+  mostrarPlantilla = false,
+}: {
+  solicitudesPendientes: number;
+  /** Managers y admins: acceso directo a la plantilla de sus locales. */
+  mostrarPlantilla?: boolean;
+}) {
   return (
     <div className="space-y-6 md:col-span-12 lg:col-span-3">
       <Card>
@@ -51,6 +58,17 @@ export function QuickActions({ solicitudesPendientes }: { solicitudesPendientes:
               </span>
             )}
           </Link>
+          {mostrarPlantilla && (
+            <Link
+              href="/dashboard/locales"
+              className="flex items-center justify-between gap-2 rounded-lg border border-hairline p-3 transition-colors hover:border-primary/40 hover:bg-primary/5"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Store className="size-4 shrink-0 text-primary" />
+                <span className="truncate text-body-sm text-ink">Plantilla del local</span>
+              </span>
+            </Link>
+          )}
           {/* Las ausencias no están modeladas: no hay `tipo` en SolicitudDisponibilidad. */}
           <AccionPendiente icon={CalendarPlus} label="Solicitar ausencia" />
         </div>

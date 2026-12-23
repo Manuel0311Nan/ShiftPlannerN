@@ -69,11 +69,11 @@ export default async function LocalDetailPage({
   return (
     <div className="flex flex-col gap-6">
       <Link
-        href={`/dashboard/horarios?localId=${local.id}`}
+        href="/dashboard/locales"
         className="inline-flex items-center gap-1.5 text-[15px] text-ink-muted hover:text-ink"
       >
         <ArrowLeft size={16} />
-        Volver a horarios
+        Volver a locales
       </Link>
 
       <div>
@@ -111,7 +111,7 @@ export default async function LocalDetailPage({
             confirmTitle={`¿Eliminar el local ${local.nombre}?`}
             confirmDescription="Se borrará su plantilla de turnos y los trabajadores quedarán sin local. Esta acción no se puede deshacer."
             label="Eliminar local"
-            redirectTo="/dashboard/horarios"
+            redirectTo="/dashboard/locales"
           />
         </div>
       </Card>

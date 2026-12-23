@@ -26,6 +26,11 @@ hora de reloj del propio local.
 - **RN-05** Permisos: ADMIN cualquier local; MANAGER solo el suyo
   (`LOCAL_NO_AUTORIZADO`).
 - **RN-06** Borrar un local borra su plantilla; sus empleados quedan sin local.
+- **RN-06b** **Aviso de cobertura al guardar la plantilla** (`avisosCambioPlantilla`):
+  para cada bloque nuevo o con horas distintas, lista a los trabajadores que
+  cubrían el bloque al que sustituye (mismo día, horas solapadas) y ya no lo
+  cubren, y avisa si nadie del local puede cubrirlo. Enlaza a la ficha de cada
+  afectado. No impide guardar. Usa la disponibilidad base.
 
 ### Zona horaria (decisión: **por local**)
 
@@ -45,6 +50,12 @@ hora de reloj del propio local.
 
 ## Pantallas
 
+- `/dashboard/locales` (menú "Locales", ADMIN y MANAGER; acceso rápido
+  "Plantilla del local" en el dashboard): cada local visible con su plantilla
+  en solo lectura (`PlantillaSemana`: bloques por día con horas y personas,
+  pico de personas a la vez, días y horas de apertura, turnos a cubrir), y
+  enlaces a sus horarios y a editar la plantilla. El MANAGER ve solo los suyos.
+
 - Editor de plantilla `WeeklyBlocksEditor` (`shared/ui/weekly-blocks`): grid de
   7 días, presets de franja, popover por bloque; prop `permitirSolape`.
 - `/dashboard/locales/[id]`: nombre, zona (`ZonaHorariaSelect`/`Badge`),
@@ -56,6 +67,8 @@ hora de reloj del propio local.
 - **CA-02** Dos bloques solapados del mismo día se guardan y el motor suma su demanda.
 - **CA-03** Un manager no ve el selector de zona; si fuerza el campo, el servidor responde `LOCAL_ZONA_NO_AUTORIZADO`.
 - **CA-04** Cambiar Madrid → Lima mantiene "lunes 08:00–16:00" en el tablero.
+- **CA-06** Cambiar la tarde de 16–21 a 17–22 avisa de quién, disponible hasta las 21:00, deja de cubrirla. *(unit `avisos-cambio-plantilla.test.ts`, `update-local.command.test.ts`)*
+- **CA-07** Un manager ve la plantilla de su local en `/dashboard/locales`. *(e2e `acceso.spec.ts`)*
 - **CA-05** Con el servidor en `TZ=UTC`, un bloque 09:00 se ve 09:00 en el tablero del local de Madrid (LT-02).
 
 ## Implementación

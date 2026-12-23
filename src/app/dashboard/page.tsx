@@ -64,6 +64,7 @@ export default async function DashboardPage() {
         <TodaysShifts bloques={overview.bloquesHoy} />
         <QuickActions
           solicitudesPendientes={overview.metricas.solicitudesPendientes}
+          mostrarPlantilla={rol !== "EMPLOYEE"}
         />
       </div>
 

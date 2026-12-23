@@ -35,6 +35,20 @@ test.describe("Permisos y aislamiento entre empresas", () => {
     }
   });
 
+  test("Locales_ManagerDelLocal_VeLaPlantillaEnSoloLectura", async ({ page }) => {
+    const semilla = await seedEmpresa({ etiqueta: "ver-plantilla" });
+
+    await login(page, semilla.admin.email, semilla.admin.password);
+    await page.getByRole("link", { name: "Locales" }).first().click();
+    await page.waitForURL("**/dashboard/locales");
+
+    await expect(page.getByRole("heading", { name: `Local ver-plantilla` })).toBeVisible();
+    // Plantilla L–V de un bloque 09:00–17:00: cinco bloques, sábado y domingo cerrados.
+    await expect(page.getByText("09:00–17:00")).toHaveCount(5);
+    await expect(page.getByText("Cerrado")).toHaveCount(2);
+    await expect(page.getByRole("link", { name: "Editar plantilla" })).toBeVisible();
+  });
+
   test("Empleado_MenuLateral_SoloVeSusSecciones", async ({ page }) => {
     const semilla = await seedEmpresa({
       etiqueta: "menu-empleado",
