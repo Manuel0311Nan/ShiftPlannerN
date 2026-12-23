@@ -62,7 +62,9 @@ test.describe("Alta de personas en el equipo", () => {
     await seleccionarOpcion(page, "Manager", semilla.admin.nombre);
     await page.getByLabel("Horas de contrato (semanales)").fill("30");
     await page.getByLabel("Días de libranza (por semana)").fill("2");
-    await anadirBloqueSemanal(page, { copiarATodaLaSemana: true });
+    // La disponibilidad parte de la plantilla del local (L–V, un bloque por
+    // día) con todos los bloques marcados.
+    await expect(page.getByText(/Disponible 40h a la semana en 5 días/)).toBeVisible();
 
     await page.getByRole("button", { name: "Crear cuenta" }).click();
     await expect(page.getByText("Trabajador creado")).toBeVisible({
@@ -75,9 +77,32 @@ test.describe("Alta de personas en el equipo", () => {
     expect(creado?.localId).toBe(semilla.localId);
     expect(creado?.horasContrato).toBe(30);
     expect(creado?.diasLibres).toBe(2);
-    expect(await contarDisponibilidad(creado!.id)).toBe(7);
+    expect(await contarDisponibilidad(creado!.id)).toBe(5);
     // La contraseña temporal se guarda hasheada (formato "salt:clave").
     expect(creado?.passwordHash).toContain(":");
+  });
+
+  test("CrearTrabajador_QuitaBloquesDeLaPlantilla_GuardaSoloLosMarcados", async ({ page }) => {
+    const semilla = await seedEmpresa({ etiqueta: "alta-plantilla" });
+    const email = emailE2E("trabajador");
+
+    await login(page, semilla.admin.email, semilla.admin.password);
+    await page.goto("/dashboard/equipo?rol=EMPLOYEE");
+    await page.getByLabel("Nombre", { exact: true }).fill("Paula Parcial");
+    await page.getByLabel("Email").fill(email);
+    await seleccionarOpcion(page, "Manager", semilla.admin.nombre);
+
+    // Desmarca dos de los cinco bloques (lunes y martes).
+    const bloques = page.locator("button[aria-pressed]");
+    await expect(bloques).toHaveCount(5);
+    await bloques.nth(0).click();
+    await bloques.nth(1).click();
+    await expect(page.getByText(/en 3 días/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Crear cuenta" }).click();
+    await expect(page.getByText("Trabajador creado")).toBeVisible({ timeout: 45_000 });
+    const creado = await usuarioPorEmail(email);
+    expect(await contarDisponibilidad(creado!.id)).toBe(3);
   });
 
   test("CrearTrabajador_EmailYaEnUso_MuestraErrorYNoDuplica", async ({ page }) => {
@@ -93,7 +118,6 @@ test.describe("Alta de personas en el equipo", () => {
     await page.getByLabel("Nombre", { exact: true }).fill("Repetido");
     await page.getByLabel("Email").fill(emailExistente);
     await seleccionarOpcion(page, "Manager", semilla.admin.nombre);
-    await anadirBloqueSemanal(page);
     await page.getByRole("button", { name: "Crear cuenta" }).click();
 
     await expect(page.getByText("Ya existe una cuenta con ese email")).toBeVisible({

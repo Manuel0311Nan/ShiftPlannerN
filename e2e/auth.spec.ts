@@ -54,7 +54,8 @@ test.describe("Registro e inicio de sesión", () => {
     await page.goto("/register");
     await page.getByLabel("Nombre de la empresa").fill(empresaNombre);
     await page.getByLabel("Tu nombre").fill("Otro Admin");
-    await page.getByLabel("Email").fill(semilla.admin.email);
+    // En mayúsculas: el email se compara ya normalizado (antes fallaba la página).
+    await page.getByLabel("Email").fill(semilla.admin.email.toUpperCase());
     await page.getByLabel("Contraseña").fill(PASSWORD_E2E);
     await page.getByRole("button", { name: "Empezar prueba gratis" }).click();
 

@@ -8,6 +8,7 @@ import type {
 } from "@/domains/shifts/application/ports/local-repository.port";
 import { fechaCivilDe, horaCivilDe, instanteEn } from "@/shared/kernel/zona-horaria";
 import type { BloquePlantilla } from "@/domains/shifts/domain/bloque-plantilla";
+import type { EmpleadoDelLocal } from "@/domains/shifts/domain/avisos-cambio-plantilla";
 import type { TurnoCommandContext } from "@/domains/scheduling/application/turno-authz";
 
 type Actualizacion = {
@@ -27,8 +28,19 @@ class FakeLocalRepository implements LocalRepository {
     private readonly turnos: TurnoDeLocal[] = [],
   ) {}
 
+  plantillaAnterior: BloquePlantilla[] = [];
+  empleados: EmpleadoDelLocal[] = [];
+
   async turnosDelLocal(): Promise<TurnoDeLocal[]> {
     return this.turnos;
+  }
+
+  async plantillaDelLocal(): Promise<BloquePlantilla[]> {
+    return this.plantillaAnterior;
+  }
+
+  async empleadosDelLocal(): Promise<EmpleadoDelLocal[]> {
+    return this.empleados;
   }
 
   async obtenerConManager(id: string): Promise<LocalConManager | null> {
@@ -189,6 +201,35 @@ describe("UpdateLocalCommand", () => {
 
     expect(result.success).toBe(false);
     if (!result.success) expect(result.error.code).toBe("BLOQUE_RANGO_INVALIDO");
+  });
+});
+
+describe("UpdateLocalCommand — avisos de cobertura", () => {
+  it("UpdateLocalCommand_TardeAcabaMasTarde_AvisaDeQuienYaNoLaCubre", async () => {
+    const repo = new FakeLocalRepository(baseLocales());
+    repo.plantillaAnterior = [
+      { diaSemana: "LUNES", nombre: "Tarde", horaInicio: "16:00", horaFin: "21:00", personasRequeridas: 1 },
+    ];
+    repo.empleados = [
+      { id: "ana", nombre: "Ana", disponibilidad: [{ diaSemana: "LUNES", horaInicio: "16:00", horaFin: "21:00" }] },
+    ];
+
+    const result = await new UpdateLocalCommand(repo).execute(
+      {
+        localId: "local-a",
+        nombre: "Centro",
+        plantilla: [{ diaSemana: "LUNES", nombre: "Tarde", horaInicio: "16:00", horaFin: "22:00", personasRequeridas: 1 }],
+      },
+      MANAGER_A,
+    );
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.value.avisos).toHaveLength(1);
+    expect(result.value.avisos[0].pierdenCobertura).toEqual([{ id: "ana", nombre: "Ana" }]);
+    expect(result.value.avisos[0].nadieLoCubre).toBe(true);
+    // El aviso no impide guardar.
+    expect(repo.actualizados).toHaveLength(1);
   });
 });
 

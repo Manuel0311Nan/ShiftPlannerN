@@ -16,10 +16,17 @@ import {
 } from "@/shared/ui/select";
 import { PlantillaEditor } from "@/domains/shifts/ui/plantilla-editor";
 import { ZonaHorariaSelect } from "@/shared/ui/zona-horaria-select";
-import { DisponibilidadEditor } from "@/domains/employees/ui/disponibilidad-editor";
+import {
+  DisponibilidadEditor,
+  type BloquePlantillaVista,
+} from "@/domains/employees/ui/disponibilidad-editor";
 import { CondicionesEditor } from "@/domains/employees/ui/condiciones-editor";
 
-type Manager = { id: string; nombre: string; locales: { id: string; nombre: string }[] };
+type Manager = {
+  id: string;
+  nombre: string;
+  locales: { id: string; nombre: string; plantilla: BloquePlantillaVista[] }[];
+};
 
 export function CreateUserForm({
   viewerRol,
@@ -36,6 +43,7 @@ export function CreateUserForm({
   const [pending, startTransition] = useTransition();
   const [rol, setRol] = useState<"MANAGER" | "EMPLOYEE">(initialRol);
   const [managerId, setManagerId] = useState(initialManagerId);
+  const [localId, setLocalId] = useState("");
   // Cambiar esta key remonta los campos del formulario (incluidos los editores
   // de horario/disponibilidad, que tienen estado propio) para dejarlo en blanco.
   const [formKey, setFormKey] = useState(0);
@@ -59,6 +67,7 @@ export function CreateUserForm({
       toastExito("Trabajador creado. Le enviamos sus credenciales por email.");
       setRol(initialRol);
       setManagerId(initialManagerId);
+      setLocalId("");
       setFormKey((k) => k + 1);
     });
   }
@@ -66,6 +75,9 @@ export function CreateUserForm({
   const managerSeleccionado =
     viewerRol === "MANAGER" ? managers[0] : managers.find((m) => m.id === managerId);
   const locales = managerSeleccionado?.locales ?? [];
+  // La disponibilidad se elige sobre la plantilla del local del trabajador.
+  const localSeleccionado =
+    locales.length === 1 ? locales[0] : locales.find((l) => l.id === localId);
 
   return (
     <form key={formKey} onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -108,7 +120,10 @@ export function CreateUserForm({
             name="managerId"
             required
             value={managerId}
-            onValueChange={(value) => setManagerId(value ?? "")}
+            onValueChange={(value) => {
+              setManagerId(value ?? "");
+              setLocalId("");
+            }}
             items={Object.fromEntries(managers.map((m) => [m.id, m.nombre]))}
           >
             <SelectTrigger id="managerId">
@@ -131,6 +146,8 @@ export function CreateUserForm({
           <Select
             name="localId"
             required
+            value={localId}
+            onValueChange={(value) => setLocalId(value ?? "")}
             items={Object.fromEntries(locales.map((l) => [l.id, l.nombre]))}
           >
             <SelectTrigger id="localId">
@@ -194,7 +211,16 @@ export function CreateUserForm({
               horario nunca le asignará turnos en más de 7 − estos días.
             </p>
           </div>
-          <DisponibilidadEditor />
+          {locales.length > 1 && !localSeleccionado ? (
+            <p className="text-body-sm text-ink-muted">
+              Elige el local para marcar la disponibilidad sobre su horario.
+            </p>
+          ) : (
+            <DisponibilidadEditor
+              key={localSeleccionado?.id ?? "sin-local"}
+              plantilla={localSeleccionado?.plantilla}
+            />
+          )}
           <CondicionesEditor />
         </>
       )}

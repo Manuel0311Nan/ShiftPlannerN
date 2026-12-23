@@ -13,6 +13,10 @@ import type {
   TurnoDeLocal,
 } from "@/domains/shifts/application/ports/local-repository.port";
 import { conservarHoraDeReloj, esZonaHoraria } from "@/shared/kernel/zona-horaria";
+import {
+  avisosCambioPlantilla,
+  type AvisoPlantilla,
+} from "@/domains/shifts/domain/avisos-cambio-plantilla";
 
 const bloquePlantillaSchema = z.object({
   diaSemana: z.string(),
@@ -38,6 +42,9 @@ export type UpdateLocalInput = z.infer<typeof updateLocalInputSchema>;
  * empresa, MANAGER solo el que gestiona; la zona solo la cambia un ADMIN.
  * Reemplazo total de los bloques de plantilla.
  *
+ * Devuelve además avisos de cobertura: trabajadores cuya disponibilidad deja
+ * de cubrir un bloque cambiado, y bloques nuevos que nadie puede cubrir.
+ *
  * Al cambiar la zona, los turnos existentes conservan su hora de reloj (el de
  * las 08:00 sigue siendo de las 08:00 en la zona nueva): el caso típico es
  * corregir una zona mal elegida (decisión: opción B, ver CLAUDE.md).
@@ -48,7 +55,9 @@ export class UpdateLocalCommand {
   async execute(
     input: UpdateLocalInput,
     context: TurnoCommandContext,
-  ): Promise<Result<{ localId: string; turnosReajustados: number }>> {
+  ): Promise<
+    Result<{ localId: string; turnosReajustados: number; avisos: AvisoPlantilla[] }>
+  > {
     const local = await this.repo.obtenerConManager(input.localId);
     if (!local) {
       return fail(
@@ -104,6 +113,12 @@ export class UpdateLocalCommand {
       bloques.push(result.value);
     }
 
+    const [plantillaAnterior, empleados] = await Promise.all([
+      this.repo.plantillaDelLocal(local.id),
+      this.repo.empleadosDelLocal(local.id),
+    ]);
+    const avisos = avisosCambioPlantilla(plantillaAnterior, bloques, empleados);
+
     let turnosReajustados: TurnoDeLocal[] = [];
     if (cambiaZona) {
       const turnos = await this.repo.turnosDelLocal(local.id);
@@ -122,6 +137,6 @@ export class UpdateLocalCommand {
       turnosReajustados,
     });
 
-    return ok({ localId: local.id, turnosReajustados: turnosReajustados.length });
+    return ok({ localId: local.id, turnosReajustados: turnosReajustados.length, avisos });
   }
 }

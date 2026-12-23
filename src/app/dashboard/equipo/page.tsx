@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { auth } from "@/auth";
+import type { DiaSemana } from "@/shared/kernel/dia-semana";
 import { prisma } from "@/lib/prisma";
 import { Card } from "@/shared/ui/card";
 import { CreateUserForm } from "./create-user-form";
@@ -10,6 +11,14 @@ import {
   type ManagerNode,
   type WorkerNode,
 } from "./team-diagram";
+
+// Locales con su plantilla: el alta de un trabajador marca su disponibilidad
+// sobre los bloques del horario de su local.
+const localConPlantilla = {
+  id: true,
+  nombre: true,
+  plantilla: { select: { diaSemana: true, nombre: true, horaInicio: true, horaFin: true } },
+} as const;
 
 export default async function EquipoPage({
   searchParams,
@@ -38,7 +47,7 @@ export default async function EquipoPage({
             select: {
               id: true,
               nombre: true,
-              localesComoManager: { select: { id: true, nombre: true } },
+              localesComoManager: { select: localConPlantilla },
             },
             orderBy: { nombre: "asc" },
           })
@@ -47,14 +56,18 @@ export default async function EquipoPage({
             select: {
               id: true,
               nombre: true,
-              localesComoManager: { select: { id: true, nombre: true } },
+              localesComoManager: { select: localConPlantilla },
             },
           });
 
     const managers = managersRaw.map((manager) => ({
       id: manager.id,
       nombre: manager.nombre,
-      locales: manager.localesComoManager,
+      locales: manager.localesComoManager.map((local) => ({
+        id: local.id,
+        nombre: local.nombre,
+        plantilla: local.plantilla.map((b) => ({ ...b, diaSemana: b.diaSemana as DiaSemana })),
+      })),
     }));
 
     const initialRol = params.rol === "MANAGER" ? "MANAGER" : "EMPLOYEE";

@@ -2,6 +2,7 @@ import {
   Calendar,
   CalendarSync,
   CreditCard,
+  Store,
   UserPlus,
   UserCog,
   Users,
@@ -30,6 +31,13 @@ export const DASHBOARD_MENU: DashboardMenuItem[] = [
     label: "Trabajadores",
     description: "Empleados de la empresa, agrupados por manager.",
     icon: Users,
+    roles: ["ADMIN", "MANAGER"],
+  },
+  {
+    href: "/dashboard/locales",
+    label: "Locales",
+    description: "El horario semanal (plantilla) que necesita cubrir cada local.",
+    icon: Store,
     roles: ["ADMIN", "MANAGER"],
   },
   {

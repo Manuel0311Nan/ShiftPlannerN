@@ -43,7 +43,10 @@ export class RegisterOrganizationCommand {
     const empresaResult = Empresa.create({ nombre: input.empresaNombre });
     if (!empresaResult.success) return empresaResult;
 
-    if (await this.repo.emailEnUso(input.adminEmail)) {
+    // Se comprueba con el email ya normalizado (como se guarda): con el
+    // original, "ANA@x.com" no encontraba a "ana@x.com", el alta chocaba con la
+    // restricción única de la BD y la página fallaba (E-03).
+    if (await this.repo.emailEnUso(input.adminEmail.trim().toLowerCase())) {
       return fail(
         new DomainError(
           "Ya existe una cuenta con ese email",

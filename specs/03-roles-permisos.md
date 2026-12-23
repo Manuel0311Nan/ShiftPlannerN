@@ -38,6 +38,7 @@
 | Resumen `/dashboard` | ✅ | ✅ | ✅ |
 | Managers `/dashboard/managers` | ✅ | redirige | redirige |
 | Trabajadores `/dashboard/empleados` | ✅ todos | ✅ los suyos | redirige |
+| Locales `/dashboard/locales` | ✅ todos | ✅ los suyos | redirige |
 | Horarios `/dashboard/horarios` | ✅ | ✅ | ✅ (solo lectura, sus turnos) |
 | Equipo `/dashboard/equipo` | ✅ | ✅ | redirige |
 | Solicitudes `/dashboard/solicitudes` | ✅ bandeja | ✅ bandeja | ✅ formulario + historial |

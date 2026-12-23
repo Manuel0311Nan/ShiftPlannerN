@@ -7,11 +7,13 @@ import {
   updateLocalInputSchema,
 } from "@/domains/shifts/application/update-local.command";
 import { PrismaLocalRepository } from "@/domains/shifts/infrastructure/local.repository";
+import type { AvisoPlantilla } from "@/domains/shifts/domain/avisos-cambio-plantilla";
 
 export type UpdateLocalFormState = {
   error?: string;
   success?: boolean;
   turnosReajustados?: number;
+  avisos?: AvisoPlantilla[];
 };
 
 export async function updateLocalAction(
@@ -50,5 +52,10 @@ export async function updateLocalAction(
 
   revalidatePath("/dashboard/horarios");
   revalidatePath(`/dashboard/locales/${parsed.data.localId}`);
-  return { success: true, turnosReajustados: result.value.turnosReajustados };
+  revalidatePath("/dashboard/locales");
+  return {
+    success: true,
+    turnosReajustados: result.value.turnosReajustados,
+    avisos: result.value.avisos,
+  };
 }

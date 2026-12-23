@@ -13,12 +13,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/ui/select";
-import { DisponibilidadEditor } from "@/domains/employees/ui/disponibilidad-editor";
+import {
+  DisponibilidadEditor,
+  type BloquePlantillaVista,
+} from "@/domains/employees/ui/disponibilidad-editor";
 
 type Manager = {
   id: string;
   nombre: string;
-  locales: { id: string; nombre: string }[];
+  locales: { id: string; nombre: string; plantilla: BloquePlantillaVista[] }[];
 };
 
 type BloqueDisponibilidad = {
@@ -59,6 +62,8 @@ export function EditEmployeeForm({
       ? managers[0]
       : managers.find((m) => m.id === managerId);
   const locales = managerSeleccionado?.locales ?? [];
+  const localSeleccionado =
+    locales.length === 1 ? locales[0] : locales.find((l) => l.id === localId);
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -163,7 +168,11 @@ export function EditEmployeeForm({
         </p>
       </div>
 
-      <DisponibilidadEditor bloquesIniciales={disponibilidadIniciales} />
+      <DisponibilidadEditor
+        key={localSeleccionado?.id ?? "sin-local"}
+        bloquesIniciales={disponibilidadIniciales}
+        plantilla={localSeleccionado?.plantilla}
+      />
 
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
       {state.success && (

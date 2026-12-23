@@ -6,6 +6,7 @@ import type {
 } from "@/domains/shifts/application/ports/local-repository.port";
 import type { BloquePlantilla } from "@/domains/shifts/domain/bloque-plantilla";
 import type { DiaSemana } from "@/generated/prisma/enums";
+import type { EmpleadoDelLocal } from "@/domains/shifts/domain/avisos-cambio-plantilla";
 
 export class PrismaLocalRepository implements LocalRepository {
   constructor(private readonly empresaId: string) {}
@@ -15,6 +16,34 @@ export class PrismaLocalRepository implements LocalRepository {
       where: { id, empresaId: this.empresaId },
       select: { id: true, nombre: true, managerId: true, zonaHoraria: true },
     });
+  }
+
+  async plantillaDelLocal(localId: string): Promise<BloquePlantilla[]> {
+    const bloques = await prisma.plantillaTurno.findMany({
+      where: { localId, empresaId: this.empresaId },
+      select: { diaSemana: true, nombre: true, horaInicio: true, horaFin: true, personasRequeridas: true },
+    });
+    return bloques.map((b) => ({ ...b, diaSemana: b.diaSemana as BloquePlantilla["diaSemana"] }));
+  }
+
+  async empleadosDelLocal(localId: string): Promise<EmpleadoDelLocal[]> {
+    const empleados = await prisma.usuario.findMany({
+      where: { localId, empresaId: this.empresaId, rol: "EMPLOYEE" },
+      select: {
+        id: true,
+        nombre: true,
+        disponibilidad: { select: { diaSemana: true, horaInicio: true, horaFin: true } },
+      },
+      orderBy: { nombre: "asc" },
+    });
+    return empleados.map((e) => ({
+      id: e.id,
+      nombre: e.nombre,
+      disponibilidad: e.disponibilidad.map((d) => ({
+        ...d,
+        diaSemana: d.diaSemana as EmpleadoDelLocal["disponibilidad"][number]["diaSemana"],
+      })),
+    }));
   }
 
   async turnosDelLocal(localId: string): Promise<TurnoDeLocal[]> {

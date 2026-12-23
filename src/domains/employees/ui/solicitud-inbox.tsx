@@ -6,7 +6,10 @@ import { resolverSolicitudAction } from "@/app/actions/resolver-solicitud.action
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { Label } from "@/shared/ui/label";
-import { DisponibilidadEditor } from "@/domains/employees/ui/disponibilidad-editor";
+import {
+  DisponibilidadEditor,
+  type BloquePlantillaVista,
+} from "@/domains/employees/ui/disponibilidad-editor";
 
 export type SolicitudPendiente = {
   id: string;
@@ -15,6 +18,8 @@ export type SolicitudPendiente = {
   motivo: string;
   creadaLabel: string;
   disponibilidadBase: { diaSemana: DiaSemana; horaInicio: string; horaFin: string }[];
+  /** Plantilla del local del trabajador, para marcar la semana sobre sus bloques. */
+  plantilla: BloquePlantillaVista[];
 };
 
 const respuestaClass =
@@ -62,7 +67,10 @@ function SolicitudItem({ solicitud }: { solicitud: SolicitudPendiente }) {
                 Parte de la disponibilidad habitual del trabajador. Ajústala solo
                 para esta semana; el horario se generará con estos bloques.
               </p>
-              <DisponibilidadEditor bloquesIniciales={solicitud.disponibilidadBase} />
+              <DisponibilidadEditor
+                bloquesIniciales={solicitud.disponibilidadBase}
+                plantilla={solicitud.plantilla}
+              />
             </div>
           )}
 
