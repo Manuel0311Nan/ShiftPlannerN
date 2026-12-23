@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Builds aislados de e2e y live testing (NEXT_DIST_DIR=.next-e2e / .next-live).
     ".next-*/**",
+    // Informes y artefactos generados por Playwright.
+    "playwright-report/**",
+    "test-results/**",
     // Script suelto de diagnóstico de Playwright (CommonJS a propósito).
     "probe7.cjs",
   ]),

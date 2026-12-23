@@ -44,7 +44,9 @@ export default async function DashboardLayout({
           <form
             action={async () => {
               "use server";
-              await signOut({ redirectTo: "/" });
+              // Sin redirección de Auth.js (iría a AUTH_URL, ver login.action.ts).
+              await signOut({ redirect: false });
+              redirect("/");
             }}
           >
             <button
@@ -81,13 +83,13 @@ export default async function DashboardLayout({
             >
               <Bell className="size-5" />
             </button>
-            <button
-              type="button"
+            <Link
+              href="/dashboard/ajustes"
               aria-label="Ajustes"
               className="text-ink-muted transition-colors hover:text-primary"
             >
               <Settings className="size-5" />
-            </button>
+            </Link>
             <div className="flex items-center gap-3">
               <div className="hidden flex-col items-end sm:flex">
                 <span className="text-body-sm font-medium text-ink">{name}</span>
