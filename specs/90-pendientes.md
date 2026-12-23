@@ -22,16 +22,15 @@ contrastado con el código actual (2026-11-04).
 
 ## Huecos funcionales detectados al escribir las specs
 
-1. Condiciones por trabajador **no editables** tras el alta ([11](11-gestion-equipo.md), [13](13-trabajador-condiciones.md)).
-2. No hay flujo para **añadir un segundo local** a un manager ([11](11-gestion-equipo.md)).
-3. Sin **recuperar / cambiar contraseña** ni reenviar credenciales ([10](10-registro-y-auth.md)).
-4. El **fin del trial no bloquea** nada ([30](30-billing.md)).
-5. Aceptar una solicitud **no avisa** de que hay que regenerar la semana ([14](14-solicitudes.md)).
-6. Sin **descanso mínimo entre jornadas** (12 h) ni reglas de fin de semana ([13](13-trabajador-condiciones.md)).
-7. Sin publicación del horario ni notificaciones a trabajadores ([21](21-tablero-turnos.md)).
-8. Sin páginas legales (privacidad, cookies) antes de vender ([23](23-landing.md)).
-9. El aviso de cobertura al cambiar la plantilla no mira los cambios aprobados para semanas concretas (`DisponibilidadSemana`) ([12](12-locales-plantilla.md)).
-10. El dashboard muestra un "Aviso del sistema" de mantenimiento escrito a mano en `quick-actions.tsx`: quitarlo o hacerlo real antes de lanzar.
+1. No hay flujo para **añadir un segundo local** a un manager ([11](11-gestion-equipo.md)).
+2. Sin **recuperar / cambiar contraseña** ni reenviar credenciales ([10](10-registro-y-auth.md)).
+3. El **fin del trial no bloquea** nada ([30](30-billing.md)).
+4. Aceptar una solicitud **no avisa** de que hay que regenerar la semana ([14](14-solicitudes.md)).
+5. Sin **descanso mínimo entre jornadas** (12 h) ni reglas de fin de semana ([13](13-trabajador-condiciones.md)).
+6. Sin publicación del horario ni notificaciones a trabajadores ([21](21-tablero-turnos.md)).
+7. Sin páginas legales (privacidad, cookies) antes de vender ([23](23-landing.md)).
+8. El aviso de cobertura al cambiar la plantilla no mira los cambios aprobados para semanas concretas (`DisponibilidadSemana`) ([12](12-locales-plantilla.md)).
+9. El dashboard muestra un "Aviso del sistema" de mantenimiento escrito a mano en `quick-actions.tsx`: quitarlo o hacerlo real antes de lanzar.
 
 ## Decisiones de producto abiertas
 

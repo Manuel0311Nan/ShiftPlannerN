@@ -1,5 +1,6 @@
 import type { Rol } from "@/domains/identity/domain/usuario.entity";
 import type { BloqueDisponibilidad } from "@/domains/employees/domain/bloque-disponibilidad";
+import type { CondicionTrabajador } from "@/domains/employees/domain/condiciones-trabajador";
 
 export type UsuarioEditable = {
   id: string;
@@ -23,6 +24,8 @@ export interface UpdateUserRepository {
     disponibilidad: BloqueDisponibilidad[] | null;
     horasContrato: number | null;
     diasLibres: number | null;
+    /** null = no cambian. [] = se quitan todas. */
+    condiciones: CondicionTrabajador[] | null;
   }): Promise<void>;
   eliminar(id: string): Promise<void>;
 }

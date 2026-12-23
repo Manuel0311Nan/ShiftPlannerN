@@ -17,6 +17,11 @@ qué falta cubrir hoy y qué está pendiente de resolver.
 ## Reglas
 
 - **RN-01** Alcance: ADMIN = toda la empresa; MANAGER = sus locales; EMPLOYEE = sus turnos.
+- **RN-01b** Filtro por local (`?localId=`, selector "Todos los locales" en la
+  cabecera, visible para el ADMIN y para el MANAGER con más de un local):
+  restringe todo el panel (horas de la semana, turnos de hoy, métricas y
+  solicitudes pendientes) a ese local, y "hoy" se mide en su zona. Un local
+  que no es visible para el usuario se ignora.
 - **RN-02** "Hoy" y "esta semana" se miden en la **zona de referencia** del
   usuario; cada turno se traduce a la hora de **su** local. Se pide un día de
   margen a cada lado y se filtra por fecha de calendario (locales en zonas distintas).
@@ -34,6 +39,7 @@ qué falta cubrir hoy y qué está pendiente de resolver.
 - **CA-01** Las horas de un turno en día de cambio de hora usan su duración real.
 - **CA-02** Un bloque de hoy con 2 requeridas y 1 asignada cuenta 1 turno abierto.
 - **CA-03** Un manager no ve métricas de locales que no gestiona.
+- **CA-04** Con el filtro en un local, las horas semanales, los turnos de hoy y las métricas solo cuentan ese local.
 
 ## Pendiente
 

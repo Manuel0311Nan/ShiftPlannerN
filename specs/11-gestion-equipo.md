@@ -20,7 +20,9 @@ contraseña por email.
   plantilla (ver [12](12-locales-plantilla.md)).
 - **RN-05** Alta de **EMPLOYEE**:
   - si lo crea un MANAGER → `managerId` = el propio manager;
-  - si lo crea un ADMIN → debe elegir manager (`ALTA_SIN_MANAGER`);
+  - si lo crea un ADMIN → debe elegir manager (`ALTA_SIN_MANAGER`); si solo
+    hay uno, viene preseleccionado, y hasta elegirlo la disponibilidad pide
+    que se elija (se marca sobre la plantilla del local de ese manager);
   - el manager debe tener ≥ 1 local (`ALTA_MANAGER_SIN_LOCAL`);
   - si el manager tiene 1 local se asigna solo; si tiene varios, hay que
     elegir (`ALTA_SIN_LOCAL`); el local debe ser del manager (`ALTA_LOCAL_INVALIDO`);
@@ -35,7 +37,9 @@ contraseña por email.
 - **RN-07** ADMIN edita a cualquiera de su empresa; MANAGER solo a sus EMPLOYEE
   (`EDIT_NO_AUTORIZADO`); EMPLOYEE nadie (`EDIT_ROL_NO_PERMITIDO`).
 - **RN-08** Campos editables: nombre, email; y para EMPLOYEE además manager
-  (solo ADMIN), local, disponibilidad base, horas de contrato, días libres.
+  (solo ADMIN), local, disponibilidad base, horas de contrato, días libres y
+  condiciones (mínimos de apertura, cierre y partido; se reemplazan todas,
+  0 = sin condición).
 - **RN-09** Cambio de email → notificación best-effort a la nueva dirección
   (`notificarCambioEmail`). No se regenera la contraseña.
 
@@ -73,10 +77,8 @@ contraseña por email.
 
 ## Pendiente
 
-- ⚠️ **Las condiciones (mín. aperturas/cierres/partidos) solo se fijan en el
-  alta**: `UpdateUserCommand` no las recibe y la pantalla de edición no las
-  muestra. Para cambiarlas hoy hay que borrar y recrear al trabajador.
-- No se puede reenviar la contraseña ni resetearla.
+- No se puede reenviar la contraseña ni recuperarla si se olvida (cambiarla
+  sí, desde Ajustes).
 - No se puede cambiar el rol de una cuenta (p. ej. ascender un EMPLOYEE).
 - **No existe flujo "añadir local"**: un local solo nace en el alta del
   manager (o en el registro si el admin es manager). El modelo admite varios

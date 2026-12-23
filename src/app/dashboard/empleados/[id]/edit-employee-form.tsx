@@ -17,6 +17,8 @@ import {
   DisponibilidadEditor,
   type BloquePlantillaVista,
 } from "@/domains/employees/ui/disponibilidad-editor";
+import { CondicionesEditor } from "@/domains/employees/ui/condiciones-editor";
+import type { TipoTurno } from "@/shared/kernel/tipo-turno";
 
 type Manager = {
   id: string;
@@ -41,6 +43,7 @@ export function EditEmployeeForm({
   disponibilidadIniciales,
   initialHorasContrato,
   initialDiasLibres,
+  initialCondiciones,
 }: {
   usuarioId: string;
   viewerRol: "ADMIN" | "MANAGER";
@@ -52,6 +55,7 @@ export function EditEmployeeForm({
   disponibilidadIniciales: BloqueDisponibilidad[];
   initialHorasContrato: number;
   initialDiasLibres: number;
+  initialCondiciones: { tipo: TipoTurno; minimo: number }[];
 }) {
   const [state, formAction, pending] = useActionState(updateUserAction, {});
   const [managerId, setManagerId] = useState(initialManagerId);
@@ -173,6 +177,8 @@ export function EditEmployeeForm({
         bloquesIniciales={disponibilidadIniciales}
         plantilla={localSeleccionado?.plantilla}
       />
+
+      <CondicionesEditor iniciales={initialCondiciones} />
 
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
       {state.success && (

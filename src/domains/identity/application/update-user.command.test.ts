@@ -14,7 +14,13 @@ type FakeData = {
 };
 
 class FakeUpdateUserRepository implements UpdateUserRepository {
-  actualizados: { id: string; email: string; managerId: string | null; localId: string | null }[] = [];
+  actualizados: {
+    id: string;
+    email: string;
+    managerId: string | null;
+    localId: string | null;
+    condiciones?: { tipo: string; minimo: number }[] | null;
+  }[] = [];
   eliminados: string[] = [];
 
   constructor(private readonly data: FakeData) {}
@@ -40,12 +46,14 @@ class FakeUpdateUserRepository implements UpdateUserRepository {
     email: string;
     managerId: string | null;
     localId: string | null;
+    condiciones: { tipo: string; minimo: number }[] | null;
   }): Promise<void> {
     this.actualizados.push({
       id: input.id,
       email: input.email,
       managerId: input.managerId,
       localId: input.localId,
+      condiciones: input.condiciones,
     });
   }
 
@@ -118,6 +126,61 @@ describe("UpdateUserCommand", () => {
     expect(result.success).toBe(true);
     expect(repo.actualizados).toHaveLength(1);
     expect(email.cambiosNotificados).toHaveLength(0);
+  });
+
+  it("UpdateUserCommand_CambiaCondiciones_GuardaSoloLasMayoresQueCero", async () => {
+    const repo = new FakeUpdateUserRepository(baseData());
+
+    const result = await new UpdateUserCommand(repo, new FakeEmailSender()).execute(
+      {
+        usuarioId: "emp-1",
+        nombre: "Empleado Uno",
+        email: "emp1@acme.com",
+        disponibilidad,
+        condiciones: [
+          { tipo: "APERTURA", minimo: 0 },
+          { tipo: "CIERRE", minimo: 2 },
+          { tipo: "PARTIDO", minimo: 1 },
+        ],
+      },
+      CTX_MANAGER,
+    );
+
+    expect(result.success).toBe(true);
+    expect(repo.actualizados[0].condiciones).toEqual([
+      { tipo: "CIERRE", minimo: 2 },
+      { tipo: "PARTIDO", minimo: 1 },
+    ]);
+  });
+
+  it("UpdateUserCommand_SinCondicionesEnElInput_NoLasToca", async () => {
+    const repo = new FakeUpdateUserRepository(baseData());
+
+    await new UpdateUserCommand(repo, new FakeEmailSender()).execute(
+      { usuarioId: "emp-1", nombre: "Empleado Uno", email: "emp1@acme.com", disponibilidad },
+      CTX_MANAGER,
+    );
+
+    expect(repo.actualizados[0].condiciones).toBeNull();
+  });
+
+  it("UpdateUserCommand_CondicionConMinimoNegativo_DevuelveError", async () => {
+    const repo = new FakeUpdateUserRepository(baseData());
+
+    const result = await new UpdateUserCommand(repo, new FakeEmailSender()).execute(
+      {
+        usuarioId: "emp-1",
+        nombre: "Empleado Uno",
+        email: "emp1@acme.com",
+        disponibilidad,
+        condiciones: [{ tipo: "CIERRE", minimo: -1 }],
+      },
+      CTX_MANAGER,
+    );
+
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.code).toBe("CONDICION_MINIMO_INVALIDO");
+    expect(repo.actualizados).toHaveLength(0);
   });
 
   it("UpdateUserCommand_ManagerEditaEmpleadoAjeno_NoAutorizado", async () => {

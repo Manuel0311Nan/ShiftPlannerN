@@ -57,9 +57,12 @@ function horas(franjas: FranjaDia[]): string {
 export function DisponibilidadEditor({
   bloquesIniciales,
   plantilla,
+  tituloClassName = "text-sm text-ink-secondary",
 }: {
   bloquesIniciales?: FranjaDia[];
   plantilla?: BloquePlantillaVista[];
+  /** Estilo del título "Disponibilidad semanal" (p. ej. como cabecera de sección). */
+  tituloClassName?: string;
 }) {
   const bloques = [...(plantilla ?? [])].sort(ordenar);
   const inicial = bloques.length > 0 ? seleccionInicial(bloques, bloquesIniciales) : null;
@@ -75,7 +78,7 @@ export function DisponibilidadEditor({
     return (
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-sm text-ink-secondary">Disponibilidad semanal</p>
+          <p className={tituloClassName}>Disponibilidad semanal</p>
           {bloques.length > 0 && (
             <button
               type="button"
@@ -119,7 +122,7 @@ export function DisponibilidadEditor({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-ink-secondary">Disponibilidad semanal</p>
+        <p className={tituloClassName}>Disponibilidad semanal</p>
         <p className="text-body-sm text-ink-muted">
           Marca los bloques del horario del local que puede hacer. Pulsa un
           bloque para quitarlo o volver a ponerlo.
@@ -139,7 +142,8 @@ export function DisponibilidadEditor({
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+      <div className="@container">
+      <div className="grid grid-cols-2 gap-2 @md:grid-cols-4 @3xl:grid-cols-7">
         {DIAS_SEMANA.map((dia) => {
           const delDia = bloques.map((b, i) => ({ b, i })).filter(({ b }) => b.diaSemana === dia);
           return (
@@ -172,6 +176,7 @@ export function DisponibilidadEditor({
           );
         })}
       </div>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas-soft px-3 py-2 text-body-sm text-ink-secondary">
         {tramos.length === 0 ? (
@@ -179,7 +184,12 @@ export function DisponibilidadEditor({
         ) : (
           <span>
             Disponible {horas(tramos)} a la semana en {dias} día{dias === 1 ? "" : "s"}:{" "}
-            {tramos.map((t) => `${DIA_CORTO[t.diaSemana]} ${t.horaInicio}–${t.horaFin}`).join(" · ")}
+            {tramos.map((t, i) => (
+              <span key={i} className="whitespace-nowrap">
+                {i > 0 && " · "}
+                {DIA_CORTO[t.diaSemana]} {t.horaInicio}–{t.horaFin}
+              </span>
+            ))}
           </span>
         )}
         <button

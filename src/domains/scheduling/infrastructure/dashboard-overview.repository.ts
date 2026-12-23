@@ -24,14 +24,24 @@ export class PrismaDashboardOverviewRepository
    * no es lo mismo que `[]`, que sería "ningún local" y debe devolver vacío.
    */
   private async localIds(alcance: AlcanceResumen): Promise<string[] | null> {
-    if (alcance.rol === "ADMIN") return null;
+    if (alcance.rol === "ADMIN") {
+      if (!alcance.localId) return null;
+      // Filtro por local: solo si es de la empresa (la consulta es tenant-scoped).
+      const local = await this.db.local.findUnique({
+        where: { id: alcance.localId },
+        select: { id: true },
+      });
+      return local ? [local.id] : [];
+    }
 
     if (alcance.rol === "MANAGER") {
       const locales = await this.db.local.findMany({
         where: { managerId: alcance.usuarioId },
         select: { id: true },
       });
-      return locales.map((local) => local.id);
+      const suyos = locales.map((local) => local.id);
+      // El filtro solo restringe a uno de los suyos; si no es suyo, se ignora.
+      return alcance.localId && suyos.includes(alcance.localId) ? [alcance.localId] : suyos;
     }
 
     const usuario = await this.db.usuario.findUnique({
@@ -42,7 +52,7 @@ export class PrismaDashboardOverviewRepository
   }
 
   async zonaDeReferencia(alcance: AlcanceResumen): Promise<string> {
-    if (alcance.rol === "ADMIN") return ZONA_POR_DEFECTO;
+    if (alcance.rol === "ADMIN" && !alcance.localId) return ZONA_POR_DEFECTO;
     const locales = await this.localIds(alcance);
     if (!locales || locales.length === 0) return ZONA_POR_DEFECTO;
     const local = await this.db.local.findUnique({

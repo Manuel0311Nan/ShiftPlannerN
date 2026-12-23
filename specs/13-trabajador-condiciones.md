@@ -73,11 +73,11 @@ horario semanal, para que el motor lo respete.
 - **CA-04** Un día con bloques 09–13 y 16–20 asignados a la misma persona cuenta apertura + partido.
 - **CA-05** Disponibilidad 09–14 + 14–22 cubre un bloque 12–18.
 - **CA-06** Alta con plantilla L–V de un bloque: sin tocar nada se guardan 5 tramos; desmarcando 2, se guardan 3. *(e2e `equipo.spec.ts`)*
+- **CA-08** Editar las condiciones de un trabajador las reemplaza y la ficha muestra las guardadas. *(unit `update-user.command.test.ts`, e2e `equipo.spec.ts`)*
 - **CA-07** Editar a alguien con disponibilidad 08:00–15:00 (no sale de bloques) abre el editor a mano sin perder horas. *(unit `disponibilidad-desde-plantilla.test.ts`)*
 
 ## Pendiente
 
-- ⚠️ Condiciones no editables tras el alta (ver [11](11-gestion-equipo.md#pendiente)).
 - Preferencias blandas (p. ej. "prefiere mañanas") no existen; solo reglas duras.
 - Descanso mínimo entre jornadas (12 h legal en España) **no se modela**.
 - Días libres consecutivos / fines de semana libres no se modelan.

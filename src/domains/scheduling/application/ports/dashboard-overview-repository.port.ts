@@ -12,12 +12,17 @@ import type { Rol } from "@/domains/identity/domain/usuario.entity";
 export type AlcanceResumen = {
   usuarioId: string;
   rol: Rol;
+  /**
+   * Filtro opcional por un local (ADMIN, o MANAGER con varios locales). Solo
+   * restringe: un local fuera del alcance del usuario no amplía nada.
+   */
+  localId?: string;
 };
 
 export interface DashboardOverviewRepository {
   /**
-   * Zona en la que el usuario ve "hoy": la de su local (EMPLOYEE), la de su
-   * primer local (MANAGER) o la de por defecto (ADMIN).
+   * Zona en la que el usuario ve "hoy": la del local filtrado, la de su local
+   * (EMPLOYEE), la de su primer local (MANAGER) o la de por defecto (ADMIN).
    */
   zonaDeReferencia(alcance: AlcanceResumen): Promise<string>;
   /** Turnos del alcance con `inicio` en [desde, hasta), en la hora de su local. */
