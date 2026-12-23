@@ -1,13 +1,30 @@
+import { existsSync, readFileSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
-import { config as loadEnv } from "dotenv";
+import { config as loadEnv, parse } from "dotenv";
 
 // Live testing (docs/PLAN-live-testing.md). Siempre contra la rama de Neon de
 // `.env.test`: nunca contra la base de desarrollo.
 loadEnv({ path: ".env.test", override: true, quiet: true });
 loadEnv({ path: ".env", quiet: true });
 
-if (!process.env.DATABASE_URL?.includes("ep-divine-smoke")) {
-  throw new Error("El live testing solo corre contra la rama live-testing de .env.test");
+// El live testing borra y siembra datos, así que se exige que la base venga de
+// `.env.test` y no sea la de `.env`. Se compara el endpoint de Neon (host sin
+// `-pooler`) y no un nombre fijo: el host cambia cada vez que se recrea la rama.
+function endpoint(url: string | undefined): string | undefined {
+  return url ? new URL(url).hostname.replace("-pooler", "") : undefined;
+}
+function leerEnv(path: string): Record<string, string> {
+  return existsSync(path) ? parse(readFileSync(path)) : {};
+}
+const live = leerEnv(".env.test");
+const dev = leerEnv(".env");
+for (const clave of ["DATABASE_URL", "DIRECT_URL"] as const) {
+  if (!live[clave]) {
+    throw new Error(`El live testing necesita ${clave} en .env.test (rama live-testing de Neon)`);
+  }
+  if (endpoint(live[clave]) === endpoint(dev.DATABASE_URL)) {
+    throw new Error(`${clave} de .env.test apunta a la base de desarrollo de .env`);
+  }
 }
 
 const PORT = Number(process.env.LIVE_PORT ?? 3200);
