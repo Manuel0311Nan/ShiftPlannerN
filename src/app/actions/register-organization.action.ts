@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
 import {
   RegisterOrganizationCommand,
@@ -38,10 +39,12 @@ export async function registerOrganizationAction(
     return { error: result.error.message };
   }
 
+  // Sesión sin redirección de Auth.js (iría a AUTH_URL, ver login.action.ts);
+  // la ruta relativa se queda en la dirección desde la que se entró.
   await signIn("credentials", {
     email: parsed.data.adminEmail,
     password: parsed.data.adminPassword,
-    redirectTo: "/dashboard",
+    redirect: false,
   });
-  return {};
+  redirect("/dashboard");
 }

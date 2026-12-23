@@ -44,7 +44,9 @@ export default async function DashboardLayout({
           <form
             action={async () => {
               "use server";
-              await signOut({ redirectTo: "/" });
+              // Sin redirección de Auth.js (iría a AUTH_URL, ver login.action.ts).
+              await signOut({ redirect: false });
+              redirect("/");
             }}
           >
             <button
