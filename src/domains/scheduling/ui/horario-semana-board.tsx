@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -9,7 +9,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { AlertTriangle, Gauge, Users } from "lucide-react";
+import { AlertTriangle, ChevronsDownUp, ChevronsUpDown, Gauge, Users } from "lucide-react";
 import { moveTurnoAction } from "@/app/actions/move-turno.action";
 import { updateTurnoAction } from "@/app/actions/update-turno.action";
 import { createTurnoAction } from "@/app/actions/create-turno.action";
@@ -69,6 +69,10 @@ function BoardInner({
   );
 
   const lunes = parsearLunes(semanaInicio);
+  // Móvil: días plegados al entrar; se despliegan uno a uno o todos.
+  const [abiertos, setAbiertos] = useState<Set<number>>(() => new Set());
+  // "Hoy" solo en el navegador: en el servidor no se sabe la fecha del usuario.
+  const hoy = useSyncExternalStore(suscribirNada, () => claveFecha(new Date()), () => null);
 
   function notificarResultado<T>(res: ActionResult<T>): boolean {
     if (!res.success) {
@@ -210,8 +214,33 @@ function BoardInner({
     handleMoverDia(String(active.id), indiceDestino);
   }
 
+  const todosAbiertos = abiertos.size === DIAS.length;
+  const alternarDia = (indice: number) =>
+    setAbiertos((prev) => {
+      const next = new Set(prev);
+      if (next.has(indice)) next.delete(indice);
+      else next.add(indice);
+      return next;
+    });
+
+  // Ordenador: los 7 días en fila (lunes a domingo); si no caben, la fila se
+  // desplaza en horizontal en vez de partirse. Móvil: lista de días plegados.
   const columnas = (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="flex flex-col gap-2">
+      <div className="flex justify-end md:hidden">
+        <button
+          type="button"
+          onClick={() => setAbiertos(todosAbiertos ? new Set() : new Set(DIAS.map((_, i) => i)))}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-body-sm font-medium text-primary"
+        >
+          {todosAbiertos ? <ChevronsDownUp size={16} /> : <ChevronsUpDown size={16} />}
+          {todosAbiertos ? "Plegar todos" : "Desplegar todos"}
+        </button>
+      </div>
+      {/* contain: el ancho mínimo de las 7 columnas no empuja a la página; si
+          no caben, se desplazan dentro de este contenedor. */}
+      <div className="md:overflow-x-auto md:pb-1 md:[contain:inline-size]">
+      <div className="flex flex-col gap-2 md:grid md:grid-cols-[repeat(7,minmax(8.5rem,1fr))]">
       {DIAS.map((dia, indice) => {
         const fecha = new Date(lunes);
         fecha.setDate(fecha.getDate() + indice);
@@ -231,6 +260,9 @@ function BoardInner({
             empleados={empleados}
             requeridas={requeridasPorDia[indice] ?? 0}
             readOnly={readOnly}
+            abierto={abiertos.has(indice)}
+            onAlternar={() => alternarDia(indice)}
+            esHoy={hoy === claveFecha(fecha)}
             onEditarHoras={handleEditarHoras}
             onReasignar={handleReasignar}
             onBorrar={handleBorrar}
@@ -238,6 +270,8 @@ function BoardInner({
           />
         );
       })}
+      </div>
+      </div>
     </div>
   );
 
@@ -273,7 +307,13 @@ function BoardInner({
   // su contexto disponible.
   return (
     <div className="flex flex-col gap-6">
-      <DndContext sensors={readOnly ? [] : sensors} onDragEnd={handleDragEnd}>
+      <DndContext
+        // id fijo: sin él, dnd-kit numera sus atributos aria distinto en el
+        // servidor y en el navegador y React avisa de un fallo de hidratación.
+        id="horario-semana"
+        sensors={readOnly ? [] : sensors}
+        onDragEnd={handleDragEnd}
+      >
         {columnas}
       </DndContext>
 
@@ -342,4 +382,13 @@ export function HorarioSemanaBoard(props: BoardProps) {
       <Toaster />
     </ToastProvider>
   );
+}
+
+function suscribirNada(): () => void {
+  return () => {};
+}
+
+/** "YYYY-MM-DD" de una fecha del calendario del navegador. */
+function claveFecha(fecha: Date): string {
+  return `${fecha.getFullYear()}-${fecha.getMonth() + 1}-${fecha.getDate()}`;
 }
