@@ -163,6 +163,16 @@ export function contarDisponibilidad(usuarioId: string): Promise<number> {
   );
 }
 
+export async function condicionesDe(
+  usuarioId: string,
+): Promise<{ tipo: string; minimo: number }[]> {
+  const filas = await query<{ tipo: string; minimo: number }>(
+    `SELECT "tipo"::text AS tipo, "minimo" FROM "CondicionTurno" WHERE "usuarioId" = $1 ORDER BY "tipo"`,
+    [usuarioId],
+  );
+  return filas.map((f) => ({ tipo: f.tipo, minimo: Number(f.minimo) }));
+}
+
 export type SolicitudFila = {
   id: string;
   usuarioId: string;

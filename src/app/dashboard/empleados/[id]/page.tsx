@@ -4,6 +4,7 @@ import { ArrowLeft, CalendarClock, Clock, MapPin, UserRound } from "lucide-react
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import type { DiaSemana } from "@/shared/kernel/dia-semana";
+import type { TipoTurno } from "@/shared/kernel/tipo-turno";
 import { Avatar } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Card } from "@/shared/ui/card";
@@ -67,6 +68,7 @@ export default async function EmpleadoDetailPage({
       disponibilidad: {
         select: { diaSemana: true, horaInicio: true, horaFin: true },
       },
+      condiciones: { select: { tipo: true, minimo: true } },
     },
   });
   if (!empleado) {
@@ -194,7 +196,7 @@ export default async function EmpleadoDetailPage({
         <div>
           <h2 className="text-title-md text-ink">Editar trabajador</h2>
           <p className="mt-1 text-body-sm text-ink-muted">
-            Actualiza sus datos, asignación y disponibilidad.
+            Actualiza sus datos, asignación, disponibilidad y condiciones.
           </p>
         </div>
         <Card elevated>
@@ -209,6 +211,10 @@ export default async function EmpleadoDetailPage({
             disponibilidadIniciales={disponibilidadIniciales}
             initialHorasContrato={empleado.horasContrato}
             initialDiasLibres={empleado.diasLibres}
+            initialCondiciones={empleado.condiciones.map((c) => ({
+              tipo: c.tipo as TipoTurno,
+              minimo: c.minimo,
+            }))}
           />
         </Card>
       </div>

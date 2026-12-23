@@ -4,6 +4,7 @@ import type {
   UsuarioEditable,
 } from "@/domains/identity/application/ports/update-user-repository.port";
 import type { BloqueDisponibilidad } from "@/domains/employees/domain/bloque-disponibilidad";
+import type { CondicionTrabajador } from "@/domains/employees/domain/condiciones-trabajador";
 import type { Rol } from "@/domains/identity/domain/usuario.entity";
 import type { DiaSemana } from "@/generated/prisma/enums";
 
@@ -50,6 +51,7 @@ export class PrismaUpdateUserRepository implements UpdateUserRepository {
     disponibilidad: BloqueDisponibilidad[] | null;
     horasContrato: number | null;
     diasLibres: number | null;
+    condiciones: CondicionTrabajador[] | null;
   }): Promise<void> {
     await prisma.$transaction(async (tx) => {
       await tx.usuario.update({
@@ -77,6 +79,18 @@ export class PrismaUpdateUserRepository implements UpdateUserRepository {
             diaSemana: bloque.diaSemana as DiaSemana,
             horaInicio: bloque.horaInicio,
             horaFin: bloque.horaFin,
+          })),
+        });
+      }
+
+      if (input.condiciones !== null) {
+        await tx.condicionTurno.deleteMany({ where: { usuarioId: input.id } });
+        await tx.condicionTurno.createMany({
+          data: input.condiciones.map((condicion) => ({
+            empresaId: this.empresaId,
+            usuarioId: input.id,
+            tipo: condicion.tipo,
+            minimo: condicion.minimo,
           })),
         });
       }

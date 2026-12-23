@@ -22,6 +22,7 @@ export async function updateUserAction(
   }
 
   const disponibilidadRaw = formData.get("disponibilidad");
+  const condicionesRaw = formData.get("condiciones");
 
   const parsed = updateUserInputSchema.safeParse({
     usuarioId: formData.get("usuarioId"),
@@ -34,6 +35,7 @@ export async function updateUserAction(
       : undefined,
     horasContrato: formData.get("horasContrato") || undefined,
     diasLibres: formData.get("diasLibres") || undefined,
+    condiciones: condicionesRaw ? JSON.parse(String(condicionesRaw)) : undefined,
   });
   if (!parsed.success) {
     return { error: "Revisa los datos del formulario" };

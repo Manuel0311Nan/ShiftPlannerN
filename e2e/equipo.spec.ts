@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  condicionesDe,
   contarDisponibilidad,
   contarPlantilla,
   contarUsuariosPorEmail,
@@ -103,6 +104,33 @@ test.describe("Alta de personas en el equipo", () => {
     await expect(page.getByText("Trabajador creado")).toBeVisible({ timeout: 45_000 });
     const creado = await usuarioPorEmail(email);
     expect(await contarDisponibilidad(creado!.id)).toBe(3);
+  });
+
+  test("EditarTrabajador_CambiaCondiciones_SeGuardan", async ({ page }) => {
+    const semilla = await seedEmpresa({ etiqueta: "editar-condiciones" });
+    const empleado = semilla.empleados[0];
+
+    await login(page, semilla.admin.email, semilla.admin.password);
+    await page.goto(`/dashboard/empleados/${empleado.id}`);
+
+    const fila = (tipo: string) =>
+      page.locator("div").filter({ has: page.getByText(tipo, { exact: true }) }).filter({
+        has: page.getByRole("button", { name: "Aumentar" }),
+      }).last();
+    await fila("Cierre").getByRole("button", { name: "Aumentar" }).click();
+    await fila("Cierre").getByRole("button", { name: "Aumentar" }).click();
+    await fila("Partido").getByRole("button", { name: "Aumentar" }).click();
+
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page.getByText("Cambios guardados.")).toBeVisible({ timeout: 30_000 });
+    expect(await condicionesDe(empleado.id)).toEqual([
+      { tipo: "CIERRE", minimo: 2 },
+      { tipo: "PARTIDO", minimo: 1 },
+    ]);
+
+    // Al volver a la ficha, el editor muestra lo guardado.
+    await page.reload();
+    await expect(fila("Cierre").getByText("2", { exact: true })).toBeVisible();
   });
 
   test("CrearTrabajador_EmailYaEnUso_MuestraErrorYNoDuplica", async ({ page }) => {

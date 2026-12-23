@@ -17,14 +17,17 @@ const AYUDA: Record<TipoTurno, string> = {
  */
 export function CondicionesEditor({
   tituloClassName = "text-sm text-ink-secondary",
+  iniciales = [],
 }: {
   /** Estilo del título (p. ej. como cabecera de sección). */
   tituloClassName?: string;
+  /** Condiciones guardadas (al editar). Los tipos que falten empiezan en 0. */
+  iniciales?: { tipo: TipoTurno; minimo: number }[];
 } = {}) {
-  const [minimos, setMinimos] = useState<Record<TipoTurno, number>>({
-    APERTURA: 0,
-    CIERRE: 0,
-    PARTIDO: 0,
+  const [minimos, setMinimos] = useState<Record<TipoTurno, number>>(() => {
+    const valores: Record<TipoTurno, number> = { APERTURA: 0, CIERRE: 0, PARTIDO: 0 };
+    for (const c of iniciales) valores[c.tipo] = c.minimo;
+    return valores;
   });
 
   const serializado = TIPOS_TURNO.map((tipo) => ({ tipo, minimo: minimos[tipo] }));

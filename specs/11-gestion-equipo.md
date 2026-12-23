@@ -35,7 +35,9 @@ contraseña por email.
 - **RN-07** ADMIN edita a cualquiera de su empresa; MANAGER solo a sus EMPLOYEE
   (`EDIT_NO_AUTORIZADO`); EMPLOYEE nadie (`EDIT_ROL_NO_PERMITIDO`).
 - **RN-08** Campos editables: nombre, email; y para EMPLOYEE además manager
-  (solo ADMIN), local, disponibilidad base, horas de contrato, días libres.
+  (solo ADMIN), local, disponibilidad base, horas de contrato, días libres y
+  condiciones (mínimos de apertura, cierre y partido; se reemplazan todas,
+  0 = sin condición).
 - **RN-09** Cambio de email → notificación best-effort a la nueva dirección
   (`notificarCambioEmail`). No se regenera la contraseña.
 
@@ -73,10 +75,8 @@ contraseña por email.
 
 ## Pendiente
 
-- ⚠️ **Las condiciones (mín. aperturas/cierres/partidos) solo se fijan en el
-  alta**: `UpdateUserCommand` no las recibe y la pantalla de edición no las
-  muestra. Para cambiarlas hoy hay que borrar y recrear al trabajador.
-- No se puede reenviar la contraseña ni resetearla.
+- No se puede reenviar la contraseña ni recuperarla si se olvida (cambiarla
+  sí, desde Ajustes).
 - No se puede cambiar el rol de una cuenta (p. ej. ascender un EMPLOYEE).
 - **No existe flujo "añadir local"**: un local solo nace en el alta del
   manager (o en el registro si el admin es manager). El modelo admite varios

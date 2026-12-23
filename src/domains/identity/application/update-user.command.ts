@@ -8,6 +8,10 @@ import {
 } from "@/domains/employees/domain/bloque-disponibilidad";
 import { crearHorasContrato } from "@/domains/employees/domain/horas-contrato";
 import { crearDiasLibres } from "@/domains/employees/domain/dias-libres";
+import {
+  crearCondiciones,
+  type CondicionTrabajador,
+} from "@/domains/employees/domain/condiciones-trabajador";
 import type { EmailSender } from "@/domains/identity/application/ports/email-sender.port";
 import type {
   UpdateUserRepository,
@@ -20,6 +24,11 @@ const bloqueDisponibilidadSchema = z.object({
   horaFin: z.string(),
 });
 
+const condicionSchema = z.object({
+  tipo: z.string(),
+  minimo: z.coerce.number().int(),
+});
+
 export const updateUserInputSchema = z.object({
   usuarioId: z.string().min(1),
   nombre: z.string().min(2),
@@ -29,6 +38,8 @@ export const updateUserInputSchema = z.object({
   disponibilidad: z.array(bloqueDisponibilidadSchema).optional(),
   horasContrato: z.coerce.number().int().optional(),
   diasLibres: z.coerce.number().int().optional(),
+  /** Mínimos por tipo de turno. Ausente = no cambian. */
+  condiciones: z.array(condicionSchema).optional(),
 });
 
 export type UpdateUserInput = z.infer<typeof updateUserInputSchema>;
@@ -111,6 +122,7 @@ export class UpdateUserCommand {
     let disponibilidad: BloqueDisponibilidad[] | null = null;
     let horasContrato: number | null = null;
     let diasLibres: number | null = null;
+    let condiciones: CondicionTrabajador[] | null = null;
 
     if (usuario.rol === "EMPLOYEE") {
       // Solo un ADMIN puede reasignar de manager; un MANAGER edita a los
@@ -177,6 +189,12 @@ export class UpdateUserCommand {
       const diasLibresResult = crearDiasLibres(input.diasLibres ?? 0);
       if (!diasLibresResult.success) return diasLibresResult;
       diasLibres = diasLibresResult.value;
+
+      if (input.condiciones) {
+        const condicionesResult = crearCondiciones(input.condiciones);
+        if (!condicionesResult.success) return condicionesResult;
+        condiciones = condicionesResult.value;
+      }
     }
 
     await this.repo.actualizar({
@@ -188,6 +206,7 @@ export class UpdateUserCommand {
       disponibilidad,
       horasContrato,
       diasLibres,
+      condiciones,
     });
 
     if (email !== usuario.email) {
