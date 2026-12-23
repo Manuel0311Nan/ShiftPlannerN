@@ -15,7 +15,12 @@ const AYUDA: Record<TipoTurno, string> = {
  * Serializa a `<input hidden name="condiciones">` con `[{ tipo, minimo }]`,
  * en paralelo a la disponibilidad. Mínimo 0 = sin condición.
  */
-export function CondicionesEditor() {
+export function CondicionesEditor({
+  tituloClassName = "text-sm text-ink-secondary",
+}: {
+  /** Estilo del título (p. ej. como cabecera de sección). */
+  tituloClassName?: string;
+} = {}) {
   const [minimos, setMinimos] = useState<Record<TipoTurno, number>>({
     APERTURA: 0,
     CIERRE: 0,
@@ -27,7 +32,7 @@ export function CondicionesEditor() {
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <p className="text-sm text-ink-secondary">Condiciones semanales</p>
+        <p className={tituloClassName}>Condiciones semanales</p>
         <p className="text-xs text-ink-faint">
           Mínimos que el horario generado debe cumplir para este trabajador.
         </p>

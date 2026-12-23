@@ -91,7 +91,7 @@ export default async function EquipoPage({
           </p>
         </div>
 
-        <Card elevated className="max-w-120">
+        <Card elevated className="p-4 sm:p-6">
           <CreateUserForm
             viewerRol={viewerRol}
             managers={managers}
