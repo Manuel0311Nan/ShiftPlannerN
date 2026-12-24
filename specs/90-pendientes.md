@@ -31,6 +31,7 @@ contrastado con el código actual (2026-11-04).
 7. Sin páginas legales (privacidad, cookies) antes de vender ([23](23-landing.md)).
 8. El aviso de cobertura al cambiar la plantilla no mira los cambios aprobados para semanas concretas (`DisponibilidadSemana`) ([12](12-locales-plantilla.md)).
 9. El dashboard muestra un "Aviso del sistema" de mantenimiento escrito a mano en `quick-actions.tsx`: quitarlo o hacerlo real antes de lanzar.
+10. La barra superior tiene un buscador ("Buscar turnos o personal...") y un botón de notificaciones que no hacen nada: quitarlos o implementarlos antes de lanzar.
 
 ## Decisiones de producto abiertas
 
