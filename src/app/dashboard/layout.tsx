@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bell, LogOut, Search, Settings } from "lucide-react";
-import { auth, signOut } from "@/auth";
+import { auth } from "@/auth";
+import { logoutAction } from "@/app/actions/logout.action";
 import { Badge } from "@/shared/ui/badge";
 import { Logo, LogoMark } from "@/shared/ui/logo";
 import { MobileBottomNav, SidebarNav } from "./sidebar-nav";
@@ -41,14 +42,7 @@ export default async function DashboardLayout({
         <SidebarNav rol={rol} />
 
         <div className="mt-auto border-t border-hairline px-4 pt-4">
-          <form
-            action={async () => {
-              "use server";
-              // Sin redirección de Auth.js (iría a AUTH_URL, ver login.action.ts).
-              await signOut({ redirect: false });
-              redirect("/");
-            }}
-          >
+          <form action={logoutAction}>
             <button
               type="submit"
               className="flex w-full items-center gap-3 rounded-md px-4 py-2.5 text-label-caps uppercase text-ink-muted transition-all hover:bg-canvas-soft hover:text-ink"

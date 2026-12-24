@@ -97,6 +97,8 @@ export function TurnoPopover({
               onValueChange={(value) => {
                 if (value && value !== turno.usuarioId) onReasignar(String(value));
               }}
+              // Sin `items`, el selector muestra el id del trabajador en vez de su nombre.
+              items={Object.fromEntries(empleados.map((e) => [e.id, e.nombre]))}
             >
               <SelectTrigger id="turno-empleado">
                 <SelectValue />

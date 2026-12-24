@@ -47,9 +47,13 @@ export function CrearTurnoPopoverContent({
 
       <div className="flex flex-col gap-1">
         <Label htmlFor="crear-empleado">Empleado</Label>
-        <Select value={usuarioId} onValueChange={(v) => setUsuarioId(String(v ?? ""))}>
+        <Select
+          value={usuarioId}
+          onValueChange={(v) => setUsuarioId(String(v ?? ""))}
+          items={Object.fromEntries(empleados.map((e) => [e.id, e.nombre]))}
+        >
           <SelectTrigger id="crear-empleado">
-            <SelectValue />
+            <SelectValue placeholder="Selecciona un empleado" />
           </SelectTrigger>
           <SelectContent>
             {empleados.map((empleado) => (

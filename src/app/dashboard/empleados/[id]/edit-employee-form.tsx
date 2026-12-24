@@ -98,6 +98,7 @@ export function EditEmployeeForm({
               setManagerId(value ?? "");
               setLocalId("");
             }}
+            items={Object.fromEntries(managers.map((m) => [m.id, m.nombre]))}
           >
             <SelectTrigger id="managerId">
               <SelectValue placeholder="Selecciona un manager" />
@@ -121,6 +122,7 @@ export function EditEmployeeForm({
             required
             value={localId}
             onValueChange={(value) => setLocalId(value ?? "")}
+            items={Object.fromEntries(locales.map((l) => [l.id, l.nombre]))}
           >
             <SelectTrigger id="localId">
               <SelectValue placeholder="Selecciona un local" />

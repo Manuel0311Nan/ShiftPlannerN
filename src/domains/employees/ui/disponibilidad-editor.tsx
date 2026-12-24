@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { cn } from "@/lib/utils";
 import { DIAS_SEMANA, type DiaSemana } from "@/shared/kernel/dia-semana";
 import { minutos } from "@/shared/kernel/intervalos";
@@ -166,7 +166,7 @@ export function DisponibilidadEditor({
                     )}
                   >
                     <span className="text-[11px] font-semibold leading-tight">{b.nombre}</span>
-                    <span className="text-[13px] font-semibold leading-tight">
+                    <span className="whitespace-nowrap text-[12px] font-semibold leading-tight tabular-nums">
                       {b.horaInicio}–{b.horaFin}
                     </span>
                   </button>
@@ -185,10 +185,12 @@ export function DisponibilidadEditor({
           <span>
             Disponible {horas(tramos)} a la semana en {dias} día{dias === 1 ? "" : "s"}:{" "}
             {tramos.map((t, i) => (
-              <span key={i} className="whitespace-nowrap">
+              <Fragment key={i}>
                 {i > 0 && " · "}
-                {DIA_CORTO[t.diaSemana]} {t.horaInicio}–{t.horaFin}
-              </span>
+                <span className="whitespace-nowrap">
+                  {DIA_CORTO[t.diaSemana]} {t.horaInicio}–{t.horaFin}
+                </span>
+              </Fragment>
             ))}
           </span>
         )}
